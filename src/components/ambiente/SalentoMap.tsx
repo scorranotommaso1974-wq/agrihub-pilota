@@ -28,10 +28,30 @@ export default function SalentoMap({
       scrollWheelZoom: false,
     });
 
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-      attribution: "&copy; OpenStreetMap &copy; CARTO",
-      maxZoom: 18,
-    }).addTo(map);
+       const osmLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19,
+    });
+
+    const satelliteLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      {
+        attribution: "Tiles &copy; Esri — World Imagery",
+        maxZoom: 19,
+      }
+    );
+
+    osmLayer.addTo(map);
+    L.control
+      .layers(
+        {
+          "Mappa Stradale": osmLayer,
+          "Vista Satellitare": satelliteLayer,
+        },
+        undefined,
+        { position: "topright" }
+      )
+      .addTo(map);
 
     // Marker per ogni terreno Terra Libera geolocalizzato
     terreni.forEach((t) => {
