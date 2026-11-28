@@ -1,0 +1,60 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+:root {
+  --surface-paper: #faf8f4;
+  --surface-limestone: #f2ede2;
+  --surface-card: #ffffff;
+  --ink-primary: #1a241f;
+  --ink-secondary: #4a5951;
+  --ink-muted: #6f7d75;
+  --olive-deep: #1b4332;
+  --olive-mid: #2d6a4f;
+  --olive-soft: #e6f0ea;
+  --terracotta: #b85d3b;
+  --terracotta-soft: #f8ebe5;
+  --border-stone: #e3ddd0;
+}
+
+@theme inline {
+  --color-background: var(--surface-paper);
+  --color-foreground: var(--ink-primary);
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--surface-paper);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.font-code {
+  font-family: var(--font-mono);
+}
+
+/* Stile pulito per mappe Leaflet integrate */
+.leaflet-container {
+  font-family: var(--font-sans);
+  z-index: 10;
+}
+
+/* Stampa etichetta QR lotto */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}
