@@ -39,6 +39,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/mezzi" className="hover:text-[#1b4332] hover:underline">
+                  Parco Macchine Condiviso (Agri-Sharing)
+                </Link>
+              </li>
+              <li>
                 <Link href="/tracciabilita" className="hover:text-[#1b4332] hover:underline">
                   Tracciabilità Lotti &amp; QR
                 </Link>

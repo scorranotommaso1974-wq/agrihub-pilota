@@ -11,6 +11,8 @@ import {
   Sprout,
   Recycle,
   RefreshCw,
+  Camera,
+  Loader2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { OperazioneDiario, ProfiloOperatore } from "@/types/agrihub";
@@ -33,6 +35,40 @@ interface DashboardOperatoreProps {
   initialDiario: OperazioneDiario[];
 }
 
+async function compressImageInBrowser(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  const maxWidth = 800;
+  const scale = bitmap.width > maxWidth ? maxWidth / bitmap.width : 1;
+  const width = Math.round(bitmap.width * scale);
+  const height = Math.round(bitmap.height * scale);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas non supportato dal browser.");
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          canvas.toBlob(
+            (jpg) => (jpg ? resolve(jpg) : reject(new Error("Compressione immagine fallita."))),
+            "image/jpeg",
+            0.82
+          );
+        }
+      },
+      "image/webp",
+      0.8
+    );
+  });
+}
+
 export function DashboardOperatore({
   profilo,
   initialArticoli,
@@ -43,6 +79,8 @@ export function DashboardOperatore({
   const [articoli, setArticoli] = useState<ArticoloRow[]>(initialArticoli);
   const [diario, setDiario] = useState<OperazioneDiario[]>(initialDiario);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoInfo, setPhotoInfo] = useState<string | null>(null);
 
   // Nuovo Lotto
   const [lottoForm, setLottoForm] = useState({
@@ -95,6 +133,43 @@ export function DashboardOperatore({
     }
   }
 
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    setPhotoInfo(null);
+    setFeedback(null);
+    try {
+      const originalKb = Math.round(file.size / 1024);
+      const compressed = await compressImageInBrowser(file);
+      const compressedKb = Math.round(compressed.size / 1024);
+      const ext = compressed.type === "image/webp" ? "webp" : "jpg";
+
+      const fd = new FormData();
+      fd.append("file", new File([compressed], `lotto.${ext}`, { type: compressed.type }));
+
+      const res = await fetch("/api/operatori/upload", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFeedback({ ok: false, text: data.error || "Errore upload foto." });
+      } else {
+        setLottoForm((prev) => ({ ...prev, img: data.url }));
+        setPhotoInfo(`Foto ottimizzata: ${originalKb} KB → ${compressedKb} KB (${ext.toUpperCase()})`);
+      }
+    } catch (err) {
+      setFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : "Impossibile elaborare la foto.",
+      });
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
+    }
+  }
+
   async function createLotto(e: React.FormEvent) {
     e.preventDefault();
     setSavingLotto(true);
@@ -124,6 +199,7 @@ export function DashboardOperatore({
           nichelFree: false,
           certificazioni: "",
         });
+        setPhotoInfo(null);
         await refreshArticoli();
       }
     } finally {
@@ -455,13 +531,48 @@ export function DashboardOperatore({
                     className="rounded-lg border border-[#e3ddd0] bg-[#faf8f4] px-3.5 py-2.5 text-sm"
                   />
                 </div>
-                <input
-                  type="url"
-                  value={lottoForm.img}
-                  onChange={(e) => setLottoForm({ ...lottoForm, img: e.target.value })}
-                  placeholder="URL Foto Prodotto (es. link pubblico Supabase Storage o immagine)"
-                  className="w-full rounded-lg border border-[#e3ddd0] bg-[#faf8f4] px-3.5 py-2.5 text-sm outline-none focus:border-[#1b4332]"
-                />
+                <div className="rounded-xl border border-dashed border-[#c7beae] bg-[#faf8f4] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#e6f0ea] px-3 py-2 text-xs font-semibold text-[#1b4332] hover:bg-[#1b4332] hover:text-white">
+                      {uploadingPhoto ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Camera className="h-3.5 w-3.5" />
+                      )}
+                      {uploadingPhoto
+                        ? "Compressione & Upload…"
+                        : "Scatta / Carica Foto (auto-WebP)"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        disabled={uploadingPhoto}
+                        onChange={handlePhotoUpload}
+                        className="hidden"
+                      />
+                    </label>
+                    {lottoForm.img && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={lottoForm.img}
+                        alt="Anteprima foto lotto"
+                        className="h-11 w-11 rounded-lg border border-[#e3ddd0] object-cover"
+                      />
+                    )}
+                  </div>
+                  {photoInfo && (
+                    <p className="font-code mt-2 text-[11px] font-semibold text-[#1b4332]">
+                      ✓ {photoInfo}
+                    </p>
+                  )}
+                  <input
+                    type="url"
+                    value={lottoForm.img}
+                    onChange={(e) => setLottoForm({ ...lottoForm, img: e.target.value })}
+                    placeholder="...oppure incolla un URL immagine"
+                    className="mt-2 w-full rounded-lg border border-[#e3ddd0] bg-white px-3 py-1.5 text-xs outline-none focus:border-[#1b4332]"
+                  />
+                </div>
                 <textarea
                   rows={2}
                   value={lottoForm.desc}
