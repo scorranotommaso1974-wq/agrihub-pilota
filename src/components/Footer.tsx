@@ -44,6 +44,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/lavoro" className="hover:text-[#1b4332] hover:underline">
+                  Lavoro Agricolo Sicuro &amp; Patentini
+                </Link>
+              </li>
+              <li>
                 <Link href="/tracciabilita" className="hover:text-[#1b4332] hover:underline">
                   Tracciabilità Lotti &amp; QR
                 </Link>
