@@ -95,6 +95,12 @@ export default async function HomePage() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
+                href="/pass"
+                className="inline-flex items-center gap-2 rounded-lg border border-white/35 bg-[#b85d3b] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#9a4626]"
+              >
+                Pass Operatori Mercati
+              </Link>
+              <Link
                 href="/ambiente"
                 className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur-xs transition-colors hover:bg-white/20"
               >
@@ -202,6 +208,30 @@ export default async function HomePage() {
               </Link>
             );
           })}
+        </div>
+
+        {/* BANNER PASSAGGIO GENERAZIONALE: SAPERI & TUTOR AGRONOMICO */}
+        <div className="mt-8 flex flex-col justify-between gap-6 rounded-2xl border border-[#d8cbb6] bg-[#f2ede2] p-7 md:flex-row md:items-center md:p-9">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold tracking-[0.18em] text-[#b85d3b] uppercase">
+              Passaggio Generazionale · Memoria Viva
+            </p>
+            <h3 className="font-editorial mt-2 text-2xl font-semibold text-[#1a241f]">
+              Archivio dei Saperi Agricoli &amp; Tutor Agronomico del Salento
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-[#4a5951]">
+              Raccogli a voce le conoscenze pratiche dei produttori anziani di Taviano e
+              consulta il Tutor AI ancorato alle testimonianze reali del territorio e al
+              meteo locale.
+            </p>
+          </div>
+          <Link
+            href="/saperi"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#b85d3b] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#9a4626]"
+          >
+            Apri Saperi &amp; Tutor
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       </section>
 

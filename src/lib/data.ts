@@ -5,6 +5,7 @@ import type {
   OperazioneDiario,
   ProdottoMercato,
   RiepilogoProdotto,
+  SapereSalentino,
   ScartoAgricolo,
   TerrenoLibero,
   VenditaMensile,
@@ -280,5 +281,31 @@ export async function getAmbienteData(): Promise<{
       titolo: string;
       testo: string;
     }>,
+  };
+}
+
+export async function getSaperiSalentini(): Promise<{
+  connected: boolean;
+  saperi: SapereSalentino[];
+}> {
+  const sb = getSupabaseAdmin();
+  if (!sb) {
+    return { connected: false, saperi: [] };
+  }
+
+  const { data, error } = await sb
+    .from("saperi_salentini")
+    .select("*")
+    .eq("pubblicato", true)
+    .order("created_at", { ascending: false })
+    .limit(80);
+
+  if (error) {
+    return { connected: false, saperi: [] };
+  }
+
+  return {
+    connected: true,
+    saperi: (data ?? []) as SapereSalentino[],
   };
 }

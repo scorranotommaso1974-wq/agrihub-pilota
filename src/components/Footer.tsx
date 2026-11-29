@@ -34,6 +34,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/pass" className="hover:text-[#1b4332] hover:underline">
+                  Gestione Digitale Pass Mercati
+                </Link>
+              </li>
+              <li>
                 <Link href="/tracciabilita" className="hover:text-[#1b4332] hover:underline">
                   Tracciabilità Lotti &amp; QR
                 </Link>
@@ -41,6 +46,11 @@ export function Footer() {
               <li>
                 <Link href="/ambiente" className="hover:text-[#1b4332] hover:underline">
                   Ambiente, Copernicus NDVI &amp; Meteo
+                </Link>
+              </li>
+              <li>
+                <Link href="/saperi" className="hover:text-[#1b4332] hover:underline">
+                  Saperi Salentini &amp; Tutor Agronomico
                 </Link>
               </li>
               <li>

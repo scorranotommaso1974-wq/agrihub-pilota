@@ -6,9 +6,11 @@ import { useState } from "react";
 import { Menu, X, ExternalLink, Sprout, Lock } from "lucide-react";
 
 const NAV_ITEMS = [
-  { href: "/mercato", label: "Mercati & Osservatorio" },
-  { href: "/tracciabilita", label: "Tracciabilità Lotti" },
-  { href: "/ambiente", label: "Ambiente & Clima" },
+  { href: "/mercato", label: "Mercati" },
+  { href: "/pass", label: "Pass Mercati" },
+  { href: "/tracciabilita", label: "Lotti QR" },
+  { href: "/ambiente", label: "Ambiente" },
+  { href: "/saperi", label: "Saperi & Tutor" },
 ];
 
 export function Navbar() {

@@ -143,3 +143,59 @@ export interface KpiHome {
   scartiSegnalati: number;
   firmeDop: number;
 }
+
+export interface SapereSalentino {
+  id: number;
+  created_at?: string;
+  titolo: string;
+  coltura: string;
+  tema: string;
+  stagione: string;
+  mesi: string[];
+  testimone: string;
+  localita: string;
+  racconto_originale: string;
+  tecnica_sintesi: string;
+  nota_agronomica: string;
+  media_url?: string;
+  pubblicato: boolean;
+}
+
+export interface PassTipologia {
+  id: number;
+  tipo: string;
+  durata: string;
+  durata_giorni: number;
+  prezzo: number;
+  descrizione?: string | null;
+  attivo: boolean;
+}
+
+export interface PassOperatore {
+  id: number;
+  codice_qr: string;
+  nome_operatore: string;
+  email_operatore: string;
+  tax_code?: string | null;
+  telefono?: string | null;
+  tipo: string;
+  durata: string;
+  durata_giorni: number;
+  prezzo: number;
+  data_emissione?: string;
+  data_scadenza: string;
+  stato: "IN_ATTESA" | "ATTIVO" | "SOSPESO" | "SCADUTO" | string;
+  pagato: boolean;
+  metodo_pagamento?: string | null;
+}
+
+export interface PassVerificaResult {
+  valido: boolean;
+  stato?: string;
+  nome?: string;
+  tipo?: string;
+  durata?: string;
+  scadenza?: string;
+  codice_qr?: string;
+  messaggio: string;
+}
