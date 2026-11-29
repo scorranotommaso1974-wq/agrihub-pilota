@@ -21,6 +21,7 @@ interface ArticoloRow {
   Categoria: string;
   "Prezzo al lotto": number;
   "Disponibilità": number;
+  "URL immagine"?: string;
   Biologico?: boolean;
   nichel_free?: boolean;
   numero_lotto?: string;
@@ -49,6 +50,7 @@ export function DashboardOperatore({
     cat: "Ortofrutta",
     prezzo: "",
     dispo: "10",
+    img: "",
     desc: "",
     bio: false,
     nichelFree: false,
@@ -116,6 +118,7 @@ export function DashboardOperatore({
           cat: "Ortofrutta",
           prezzo: "",
           dispo: "10",
+          img: "",
           desc: "",
           bio: false,
           nichelFree: false,
@@ -315,20 +318,37 @@ export function DashboardOperatore({
                     key={a["Codice articolo"]}
                     className="flex flex-col justify-between gap-4 rounded-xl border border-[#e3ddd0] bg-white p-4 sm:flex-row sm:items-center"
                   >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-code text-xs font-bold text-[#1b4332]">
+                    <div className="flex items-center gap-3.5">
+                      {a["URL immagine"] ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={a["URL immagine"]}
+                          alt={a["Nome Prodotto"]}
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
+                          className="h-14 w-14 shrink-0 rounded-lg border border-[#e3ddd0] object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-[#e3ddd0] bg-[#f2ede2] text-[10px] font-semibold text-[#6f7d75]">
                           #{a["Codice articolo"]}
-                        </span>
-                        <span className="text-xs text-[#6f7d75]">{a.Categoria}</span>
+                        </div>
+                      )}
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-code text-xs font-bold text-[#1b4332]">
+                            #{a["Codice articolo"]}
+                          </span>
+                          <span className="text-xs text-[#6f7d75]">{a.Categoria}</span>
+                        </div>
+                        <p className="mt-1 font-semibold text-[#1a241f]">
+                          {a["Nome Prodotto"]}
+                        </p>
+                        <p className="font-code mt-0.5 text-xs text-[#4a5951]">
+                          € {Number(a["Prezzo al lotto"] || 0).toFixed(2)} · Disp:{" "}
+                          <strong>{a["Disponibilità"]}</strong>
+                        </p>
                       </div>
-                      <p className="mt-1 font-semibold text-[#1a241f]">
-                        {a["Nome Prodotto"]}
-                      </p>
-                      <p className="font-code mt-0.5 text-xs text-[#4a5951]">
-                        € {Number(a["Prezzo al lotto"] || 0).toFixed(2)} · Disp:{" "}
-                        <strong>{a["Disponibilità"]}</strong>
-                      </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -435,6 +455,13 @@ export function DashboardOperatore({
                     className="rounded-lg border border-[#e3ddd0] bg-[#faf8f4] px-3.5 py-2.5 text-sm"
                   />
                 </div>
+                <input
+                  type="url"
+                  value={lottoForm.img}
+                  onChange={(e) => setLottoForm({ ...lottoForm, img: e.target.value })}
+                  placeholder="URL Foto Prodotto (es. link pubblico Supabase Storage o immagine)"
+                  className="w-full rounded-lg border border-[#e3ddd0] bg-[#faf8f4] px-3.5 py-2.5 text-sm outline-none focus:border-[#1b4332]"
+                />
                 <textarea
                   rows={2}
                   value={lottoForm.desc}

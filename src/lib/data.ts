@@ -20,23 +20,48 @@ function toNum(v: unknown, fallback = 0): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function normalizeImageUrl(raw: unknown): string | null {
+  if (!raw) return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+  // Converte eventuali vecchi link privati della dashboard Supabase in URL pubblico Storage
+  const dashMatch = s.match(
+    /supabase\.com\/dashboard\/project\/([a-z0-9]+)\/storage\/files\/buckets\/([^?]+)\?preview=(.+)$/i
+  );
+  if (dashMatch) {
+    const [, ref, bucket, file] = dashMatch;
+    return `https://${ref}.supabase.co/storage/v1/object/public/${bucket}/${file}`;
+  }
+  return s;
+}
+
 function normalizeProdotto(
   r: Record<string, unknown>,
   tipo: "ortofrutta" | "fiori"
 ): ProdottoMercato {
   const certs = r["certificazioni"];
   return {
-    codice_articolo: toNum(r["Codice articolo"] ?? r["codice_articolo"] ?? r["id"]),
-    nome_prodotto: String(r["Nome Prodotto"] ?? r["nome_prodotto"] ?? "Prodotto Salentino"),
-    categoria: String(r["Categoria"] ?? r["categoria"] ?? (tipo === "fiori" ? "Floricoltura" : "Ortofrutta")),
+    codice_articolo: toNum(
+      r["Codice articolo"] ?? r["codice_articolo"] ?? r["codice"] ?? r["id"]
+    ),
+    nome_prodotto: String(
+      r["Nome Prodotto"] ?? r["nome_prodotto"] ?? r["nome"] ?? "Prodotto Salentino"
+    ),
+    categoria: String(
+      r["Categoria"] ??
+        r["categoria"] ??
+        (tipo === "fiori" ? "Floricoltura" : "Ortofrutta")
+    ),
     prezzo: toNum(r["Prezzo al lotto"] ?? r["prezzo_al_lotto"] ?? r["prezzo"]),
     disponibilita: toNum(r["Disponibilità"] ?? r["disponibilita"] ?? r["stock"]),
-    immagine: (r["URL immagine"] ?? r["url_immagine"] ?? r["immagine"] ?? null) as string | null,
+    immagine: normalizeImageUrl(
+      r["URL immagine"] ?? r["url_immagine"] ?? r["immagine"] ?? r["foto"] ?? r["img"]
+    ),
     descrizione: (r["Descrizione"] ?? r["descrizione"] ?? null) as string | null,
     produttore: String(r["Produttore"] ?? r["produttore"] ?? "Produttore Taviano"),
     codice_produttore: r["Codice Produttore"] ? toNum(r["Codice Produttore"]) : null,
-    biologico: toBool(r["Biologico"] ?? r["biologico"]),
-    nichel_free: toBool(r["nichel_free"] ?? r["Nichel Free"]),
+    biologico: toBool(r["Biologico"] ?? r["biologico"] ?? r["bio"]),
+    nichel_free: toBool(r["nichel_free"] ?? r["nickel_free"] ?? r["Nichel Free"]),
     ph: r["pH"] !== undefined && r["pH"] !== null ? toNum(r["pH"]) : null,
     latitudine: r["Latitudine"] ? toNum(r["Latitudine"]) : null,
     longitudine: r["Longitudine"] ? toNum(r["Longitudine"]) : null,

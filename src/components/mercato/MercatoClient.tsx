@@ -443,13 +443,17 @@ export function MercatoClient({
                   key={`${p.tipo_mercato}-${p.codice_articolo}`}
                   className="flex flex-col overflow-hidden rounded-2xl border border-[#e3ddd0] bg-white transition-shadow hover:shadow-md"
                 >
-                  <div className="relative h-44 w-full bg-[#f2ede2]">
+                  <div className="relative h-48 w-full overflow-hidden bg-[#f2ede2]">
                     {p.immagine ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={p.immagine}
                         alt={p.nome_prodotto}
-                        className="h-full w-full object-cover"
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
+                        className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
                       />
                     ) : (
                       <div className="flex h-full items-center justify-center text-xs font-medium text-[#6f7d75]">
