@@ -7,6 +7,7 @@ import { Menu, X, ExternalLink, Sprout, Lock } from "lucide-react";
 
 const NAV_ITEMS = [
   { href: "/mercato", label: "Mercati" },
+  { href: "/aziende", label: "Hub Aziende" },
   { href: "/pass", label: "Pass" },
   { href: "/mezzi", label: "Mezzi" },
   { href: "/lavoro", label: "Lavoro" },

@@ -34,6 +34,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/aziende" className="hover:text-[#1b4332] hover:underline">
+                  Hub Aziende &amp; Applicativi Connessi
+                </Link>
+              </li>
+              <li>
                 <Link href="/pass" className="hover:text-[#1b4332] hover:underline">
                   Gestione Digitale Pass Mercati
                 </Link>
