@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import type { AziendaConnessa } from "@/lib/aziende";
+import {
+  hasBollinoCultivarSalentina,
+  type AziendaConnessa,
+} from "@/lib/aziende";
 import {
   ArrowLeft,
   ExternalLink,
@@ -14,6 +17,11 @@ import {
   Box,
   Layers,
   Globe,
+  Phone,
+  Mail,
+  Clock,
+  Award,
+  Navigation,
 } from "lucide-react";
 
 export function AziendaDetailClient({
@@ -23,6 +31,10 @@ export function AziendaDetailClient({
 }) {
   const [qrUrl, setQrUrl] = useState("");
   const [embedOpen, setEmbedOpen] = useState(true);
+  const hasBollino = hasBollinoCultivarSalentina(azienda);
+  const hasContatti = Boolean(
+    azienda.indirizzo || azienda.telefono || azienda.email_aziendale || azienda.orari
+  );
 
   useEffect(() => {
     let active = true;
@@ -67,10 +79,16 @@ export function AziendaDetailClient({
       >
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-bold tracking-wider uppercase opacity-90">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold tracking-wider uppercase opacity-95">
               <span className="rounded-full bg-white/20 px-3 py-1">
                 {azienda.categoria}
               </span>
+              {hasBollino && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#e2b96f] px-3 py-1 text-[#1a241f]">
+                  <Award className="h-3.5 w-3.5" />
+                  100% Cultivar Salentina
+                </span>
+              )}
               <span className="inline-flex items-center gap-1">
                 <MapPin className="h-3.5 w-3.5" />
                 {azienda.comune}
@@ -90,6 +108,13 @@ export function AziendaDetailClient({
           </div>
 
           <div className="no-print flex flex-wrap gap-2.5">
+            <Link
+              href={`/canvas?azienda=${azienda.slug}`}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/40 bg-white/15 px-4 py-3 text-xs font-bold text-white hover:bg-white/25"
+            >
+              <Layers className="h-4 w-4" />
+              <span>Business Model Canvas</span>
+            </Link>
             {azienda.url_webapp && (
               <a
                 href={azienda.url_webapp}
@@ -118,15 +143,88 @@ export function AziendaDetailClient({
         </div>
       </section>
 
-      {/* Corpo: Applicativo Integrato + Prodotti + QR Personale */}
+      {/* Corpo: Recapiti + Applicativo Integrato + Prodotti + QR Personale */}
       <div className="mt-8 grid gap-8 lg:grid-cols-12">
         <div className="space-y-8 lg:col-span-8">
+          {/* Scheda Sede, Recapiti Aziendali & Orari */}
+          {hasContatti && (
+            <section className="rounded-2xl border border-[#e3ddd0] bg-white p-6">
+              <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-[#1b4332] uppercase">
+                <MapPin className="h-4 w-4" />
+                <span>Sede, Recapiti Aziendali & Orari</span>
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {azienda.indirizzo && (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                      `${azienda.indirizzo} ${azienda.comune}`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-start gap-2.5 rounded-xl border border-[#efeae0] bg-[#faf8f4] p-3.5 text-xs hover:border-[#1b4332]"
+                  >
+                    <Navigation className="mt-0.5 h-4 w-4 shrink-0 text-[#1b4332]" />
+                    <div>
+                      <p className="font-bold text-[#1a241f]">Indirizzo sede</p>
+                      <p className="mt-0.5 text-[#4a5951]">{azienda.indirizzo}</p>
+                    </div>
+                  </a>
+                )}
+                {azienda.telefono && (
+                  <a
+                    href={`tel:${azienda.telefono.replace(/\s+/g, "")}`}
+                    className="flex items-start gap-2.5 rounded-xl border border-[#efeae0] bg-[#faf8f4] p-3.5 text-xs hover:border-[#1b4332]"
+                  >
+                    <Phone className="mt-0.5 h-4 w-4 shrink-0 text-[#1b4332]" />
+                    <div>
+                      <p className="font-bold text-[#1a241f]">Telefono / Ordini</p>
+                      <p className="mt-0.5 font-mono text-[#4a5951]">
+                        {azienda.telefono}
+                      </p>
+                    </div>
+                  </a>
+                )}
+                {azienda.email_aziendale && (
+                  <a
+                    href={`mailto:${azienda.email_aziendale}`}
+                    className="flex items-start gap-2.5 rounded-xl border border-[#efeae0] bg-[#faf8f4] p-3.5 text-xs hover:border-[#1b4332]"
+                  >
+                    <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#1b4332]" />
+                    <div>
+                      <p className="font-bold text-[#1a241f]">Email aziendale</p>
+                      <p className="mt-0.5 break-all text-[#4a5951]">
+                        {azienda.email_aziendale}
+                      </p>
+                    </div>
+                  </a>
+                )}
+                {azienda.orari && (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-[#efeae0] bg-[#faf8f4] p-3.5 text-xs">
+                    <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#1b4332]" />
+                    <div>
+                      <p className="font-bold text-[#1a241f]">Orari di apertura</p>
+                      <p className="mt-0.5 text-[#4a5951]">{azienda.orari}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
           {/* Cultivar chiave */}
           {azienda.cultivar_chiave.length > 0 && (
             <section className="rounded-2xl border border-[#e3ddd0] bg-white p-6">
-              <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-[#1b4332] uppercase">
-                <Sprout className="h-4 w-4" />
-                <span>Cultivar & Identità Made in Salento</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-[#1b4332] uppercase">
+                  <Sprout className="h-4 w-4" />
+                  <span>Cultivar & Identità Made in Salento</span>
+                </div>
+                {hasBollino && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#fef7e6] px-2.5 py-1 text-[11px] font-bold text-[#8a5b14]">
+                    <Award className="h-3.5 w-3.5" />
+                    Bollino Digitale «100% Cultivar Salentina»
+                  </span>
+                )}
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {azienda.cultivar_chiave.map((c) => (

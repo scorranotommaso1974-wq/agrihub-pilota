@@ -91,20 +91,57 @@ export default async function HomePage() {
                 href="/mercato"
                 className="inline-flex items-center gap-2 rounded-lg bg-[#faf8f4] px-6 py-3.5 text-sm font-semibold text-[#163628] transition-colors hover:bg-[#efe9dc]"
               >
-                Apri Osservatorio Mercati
+                Compra, Vendi &amp; Scambia (Mercati)
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                href="/pass"
+                href="/aziende"
                 className="inline-flex items-center gap-2 rounded-lg border border-white/35 bg-[#b85d3b] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#9a4626]"
               >
-                Pass Operatori Mercati
+                Hub Aziende &amp; Vetrine Km0
               </Link>
               <Link
-                href="/ambiente"
+                href="/pass"
                 className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur-xs transition-colors hover:bg-white/20"
               >
-                Plancia Ambiente &amp; Copernicus
+                Pass Mercati Comunali
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* FOCUS PRINCIPALE: SCAMBIO & VENDITA MERCE A KM0 (feedback studenti) */}
+      <section className="border-b border-[#e3ddd0] bg-white">
+        <div className="mx-auto max-w-7xl px-5 py-7 sm:px-8">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+            <div>
+              <p className="text-[11px] font-bold tracking-widest text-[#b85d3b] uppercase">
+                Obiettivo Principale · Scambio &amp; Compravendita Filiera Corta
+              </p>
+              <h2 className="font-editorial mt-1 text-xl font-semibold text-[#1a241f] sm:text-2xl">
+                Trova prodotti freschi, prezzi di mercato e aziende di Taviano in 1 clic
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              <Link
+                href="/mercato"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1b4332] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#2d6a4f]"
+              >
+                <span>Listini Ortofrutta &amp; Fiori</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                href="/aziende"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#1b4332] bg-[#eef6f1] px-4 py-2.5 text-xs font-semibold text-[#1b4332] hover:bg-[#e1efe6]"
+              >
+                <span>Contatta le Aziende Agricole</span>
+              </Link>
+              <Link
+                href="/operatori"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#d9d1c2] bg-[#faf8f4] px-4 py-2.5 text-xs font-semibold text-[#1a241f] hover:bg-[#f2ede2]"
+              >
+                <span>Pubblica un Lotto (Produttori)</span>
               </Link>
             </div>
           </div>

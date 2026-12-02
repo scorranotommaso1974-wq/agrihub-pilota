@@ -29,6 +29,12 @@ function sanitizeHexColor(raw: unknown): string {
   return /^#[0-9a-fA-F]{6}$/.test(s) ? s : "#1b4332";
 }
 
+function sanitizeEmail(raw: unknown): string {
+  const s = String(raw || "").trim().slice(0, 120);
+  if (!s) return "";
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? s : "";
+}
+
 export async function GET() {
   const res = await fetchAziendeConnesse();
   return NextResponse.json({ ok: true, ...res });
@@ -72,6 +78,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const rawEmail = String(body.email_aziendale || "").trim();
+    const emailAziendale = sanitizeEmail(rawEmail);
+    if (rawEmail && !emailAziendale) {
+      return NextResponse.json(
+        { error: "Inserisci un indirizzo email aziendale valido (oppure lascialo vuoto)." },
+        { status: 400 }
+      );
+    }
+
     const cultivar = String(body.cultivar_testo || "")
       .split(",")
       .map((s) => s.trim())
@@ -91,7 +106,7 @@ export async function POST(req: NextRequest) {
       .filter((p: ProdottoVetrinaAzienda) => p.nome.length > 0)
       .slice(0, 6);
 
-    const record = {
+    const baseRecord = {
       slug,
       nome: nome.slice(0, 120),
       categoria: String(body.categoria || "Azienda Agricola").trim().slice(0, 60),
@@ -107,6 +122,14 @@ export async function POST(req: NextRequest) {
       attiva: true,
     };
 
+    const fullRecord = {
+      ...baseRecord,
+      indirizzo: String(body.indirizzo || "").trim().slice(0, 160),
+      telefono: String(body.telefono || "").trim().slice(0, 40),
+      email_aziendale: emailAziendale,
+      orari: String(body.orari || "").trim().slice(0, 100),
+    };
+
     const sb = getSupabaseAdmin();
     if (!sb) {
       return NextResponse.json(
@@ -115,18 +138,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Upsert su slug: se una squadra aggiorna il proprio link GAS o i prodotti, si aggiorna subito!
-    const { data, error } = await sb
+    // Prova con i nuovi campi recapiti; se lo script 007 non è ancora stato eseguito, salva comunque i campi base
+    let { data, error } = await sb
       .from("aziende_connesse")
-      .upsert(record, { onConflict: "slug" })
+      .upsert(fullRecord, { onConflict: "slug" })
       .select("*")
       .single();
+
+    if (error && /column .* does not exist/i.test(error.message || "")) {
+      const retry = await sb
+        .from("aziende_connesse")
+        .upsert(baseRecord, { onConflict: "slug" })
+        .select("*")
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       return NextResponse.json(
         {
           error:
-            "Tabella aziende_connesse non ancora creata: esegui supabase/006_aziende_hub.sql nel SQL Editor di Supabase.",
+            "Tabella aziende_connesse non ancora creata: esegui supabase/006_aziende_hub.sql e 007_feedback_studenti.sql in Supabase.",
         },
         { status: 500 }
       );

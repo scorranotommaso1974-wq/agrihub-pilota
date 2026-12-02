@@ -39,6 +39,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/canvas" className="hover:text-[#1b4332] hover:underline">
+                  Business Model Canvas &amp; Mentor AI
+                </Link>
+              </li>
+              <li>
                 <Link href="/pass" className="hover:text-[#1b4332] hover:underline">
                   Gestione Digitale Pass Mercati
                 </Link>

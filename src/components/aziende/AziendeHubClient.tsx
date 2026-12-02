@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { AziendaConnessa } from "@/lib/aziende";
+import {
+  hasBollinoCultivarSalentina,
+  type AziendaConnessa,
+} from "@/lib/aziende";
 import {
   Building2,
   Globe,
@@ -13,6 +16,10 @@ import {
   MapPin,
   Sparkles,
   ExternalLink,
+  Phone,
+  Mail,
+  Clock,
+  Award,
 } from "lucide-react";
 
 const CATEGORIE = [
@@ -56,6 +63,10 @@ export function AziendeHubClient({
   const [slugCustom, setSlugCustom] = useState("");
   const [categoria, setCategoria] = useState(CATEGORIE[0]);
   const [comune, setComune] = useState("Taviano (LE)");
+  const [indirizzo, setIndirizzo] = useState("");
+  const [telefono, setTelefono] = useState("");
+  const [emailAziendale, setEmailAziendale] = useState("");
+  const [orari, setOrari] = useState("");
   const [colore, setColore] = useState("#1b4332");
   const [slogan, setSlogan] = useState("");
   const [descrizione, setDescrizione] = useState("");
@@ -97,6 +108,10 @@ export function AziendeHubClient({
           slug: slugCustom || nome,
           categoria,
           comune,
+          indirizzo,
+          telefono,
+          email_aziendale: emailAziendale,
+          orari,
           colore_brand: colore,
           slogan,
           descrizione,
@@ -151,19 +166,28 @@ export function AziendeHubClient({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setShowForm((v) => !v);
-            setEsito(null);
-          }}
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#1b4332] px-5 py-3 text-sm font-semibold text-white hover:bg-[#2d6a4f]"
-        >
-          <PlusCircle className="h-4 w-4" />
-          <span>
-            {showForm ? "Chiudi modulo" : "Collega la tua Azienda / Web App"}
-          </span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/canvas"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#1b4332] bg-[#eef6f1] px-4 py-3 text-sm font-semibold text-[#1b4332] hover:bg-[#e1efe6]"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>Business Model Canvas AI</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setShowForm((v) => !v);
+              setEsito(null);
+            }}
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#1b4332] px-5 py-3 text-sm font-semibold text-white hover:bg-[#2d6a4f]"
+          >
+            <PlusCircle className="h-4 w-4" />
+            <span>
+              {showForm ? "Chiudi modulo" : "Collega la tua Azienda / Web App"}
+            </span>
+          </button>
+        </div>
       </header>
 
       {/* Nota tecnica sottodomini */}
@@ -242,6 +266,47 @@ export function AziendeHubClient({
               <input
                 value={comune}
                 onChange={(e) => setComune(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[#e3ddd0] bg-[#faf8f4] px-3 py-2 text-sm"
+              />
+            </label>
+
+            <label className="block text-xs font-semibold text-[#1a241f]">
+              Indirizzo sede aziendale (opzionale)
+              <input
+                value={indirizzo}
+                onChange={(e) => setIndirizzo(e.target.value)}
+                placeholder="Es. SP 55 Taviano – Gallipoli, Km 2"
+                className="mt-1 w-full rounded-lg border border-[#e3ddd0] bg-[#faf8f4] px-3 py-2 text-sm"
+              />
+            </label>
+
+            <label className="block text-xs font-semibold text-[#1a241f]">
+              Telefono / WhatsApp aziendale (opzionale)
+              <input
+                value={telefono}
+                onChange={(e) => setTelefono(e.target.value)}
+                placeholder="Es. +39 0833 910101 (solo recapito impresa)"
+                className="mt-1 w-full rounded-lg border border-[#e3ddd0] bg-[#faf8f4] px-3 py-2 text-sm"
+              />
+            </label>
+
+            <label className="block text-xs font-semibold text-[#1a241f]">
+              Email aziendale (opzionale)
+              <input
+                type="email"
+                value={emailAziendale}
+                onChange={(e) => setEmailAziendale(e.target.value)}
+                placeholder="Es. info@miaazienda.it"
+                className="mt-1 w-full rounded-lg border border-[#e3ddd0] bg-[#faf8f4] px-3 py-2 text-sm"
+              />
+            </label>
+
+            <label className="block text-xs font-semibold text-[#1a241f]">
+              Orari di apertura / ritiro (opzionale)
+              <input
+                value={orari}
+                onChange={(e) => setOrari(e.target.value)}
+                placeholder="Es. Lun–Sab 07:00–13:00"
                 className="mt-1 w-full rounded-lg border border-[#e3ddd0] bg-[#faf8f4] px-3 py-2 text-sm"
               />
             </label>
@@ -451,6 +516,12 @@ export function AziendeHubClient({
                       </span>
                     )}
                   </div>
+                  {hasBollinoCultivarSalentina(az) && (
+                    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#e2b96f] px-2.5 py-0.5 text-[10px] font-bold text-[#1a241f]">
+                      <Award className="h-3 w-3" />
+                      100% Cultivar Salentina
+                    </span>
+                  )}
                   <h3 className="font-editorial mt-2 text-xl font-semibold">
                     {az.nome}
                   </h3>
@@ -469,6 +540,35 @@ export function AziendeHubClient({
                   <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[#4a5951]">
                     {az.descrizione}
                   </p>
+
+                  {(az.indirizzo || az.telefono || az.email_aziendale || az.orari) && (
+                    <div className="mt-3 space-y-1.5 rounded-xl border border-[#efeae0] bg-[#faf8f4] p-3 text-[11px] text-[#4a5951]">
+                      {az.indirizzo && (
+                        <p className="flex items-start gap-1.5">
+                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1b4332]" />
+                          <span>{az.indirizzo}</span>
+                        </p>
+                      )}
+                      {az.telefono && (
+                        <p className="flex items-center gap-1.5">
+                          <Phone className="h-3.5 w-3.5 shrink-0 text-[#1b4332]" />
+                          <span className="font-mono">{az.telefono}</span>
+                        </p>
+                      )}
+                      {az.email_aziendale && (
+                        <p className="flex items-center gap-1.5">
+                          <Mail className="h-3.5 w-3.5 shrink-0 text-[#1b4332]" />
+                          <span className="truncate">{az.email_aziendale}</span>
+                        </p>
+                      )}
+                      {az.orari && (
+                        <p className="flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5 shrink-0 text-[#1b4332]" />
+                          <span>{az.orari}</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   {az.cultivar_chiave.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-1.5">
