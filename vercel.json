@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/bollettino-meteo",
+      "schedule": "0 6 * * *"
+    }
+  ]
+}
