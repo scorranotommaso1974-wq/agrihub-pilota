@@ -11,13 +11,14 @@ import {
   BollettinoMeteoSection,
   type BollettinoArchivioItem,
 } from "@/components/ambiente/BollettinoMeteoSection";
+import { CampagnaBoschiSection } from "@/components/ambiente/CampagnaBoschiSection";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Ambiente, Copernicus NDVI, Terra Libera & Meteo",
   description:
-    "Mappa dei terreni recuperabili post-Xylella, indice vegetativo satellitare Copernicus Sentinel-2, bollettino meteo-agricolo AI e registro economia circolare scarti.",
+    "Mappa dei terreni recuperabili post-Xylella, indice vegetativo satellitare Copernicus Sentinel-2, bollettino meteo-agricolo AI, campagna nuovi boschi e scarti circolari.",
 };
 
 export default async function AmbientePage() {
@@ -60,6 +61,7 @@ export default async function AmbientePage() {
         initialTesto={testoIniziale}
         initialArchivio={archivio}
       />
+      <CampagnaBoschiSection />
     </>
   );
 }
