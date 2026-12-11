@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
+import { speakNatural, stopNaturalVoice } from "@/lib/voice";
 import {
   ChevronLeft,
   ChevronRight,
@@ -161,68 +162,19 @@ export function PresentazioneDemoDayClient({
     slideIdx >= 0 && slideIdx < filtered.length ? filtered[slideIdx] : null;
 
   const stopVoice = useCallback(() => {
-    if (audioRef.current) {
-      try {
-        audioRef.current.pause();
-      } catch {
-        // ignore
-      }
-      audioRef.current = null;
-    }
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore
-      }
-    }
+    stopNaturalVoice();
     setIsSpeaking(false);
   }, []);
 
-  const speak = useCallback(
-    async (text: string, lang = "it-IT") => {
-      stopVoice();
-      if (!text.trim()) return;
-      setIsSpeaking(true);
-      try {
-        const res = await fetch(TTS_ENDPOINT, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            text: text.slice(0, 620),
-            voice: "Aoede",
-            lang,
-            style:
-              "Presentatore caldo e coinvolgente in un evento scolastico di valorizzazione del Salento.",
-          }),
-        });
-        if (!res.ok) throw new Error("TTS failed");
-        const url = URL.createObjectURL(await res.blob());
-        const audio = new Audio(url);
-        audioRef.current = audio;
-        audio.onended = () => {
-          URL.revokeObjectURL(url);
-          setIsSpeaking(false);
-        };
-        audio.onerror = () => {
-          URL.revokeObjectURL(url);
-          setIsSpeaking(false);
-        };
-        await audio.play();
-      } catch {
-        if (typeof window !== "undefined" && "speechSynthesis" in window) {
-          const u = new SpeechSynthesisUtterance(text);
-          u.lang = lang;
-          u.onend = () => setIsSpeaking(false);
-          u.onerror = () => setIsSpeaking(false);
-          window.speechSynthesis.speak(u);
-        } else {
-          setIsSpeaking(false);
-        }
-      }
-    },
-    [stopVoice]
-  );
+  const speak = useCallback(async (text: string, lang = "it-IT") => {
+    if (!text.trim()) return;
+    setIsSpeaking(true);
+    await speakNatural(text, {
+      lang,
+      voice: "Aoede",
+      onEnd: () => setIsSpeaking(false),
+    });
+  }, []);
 
   // Reset inner slide states on project switch
   useEffect(() => {

@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
+import { speakNatural, stopNaturalVoice } from "@/lib/voice";
 import {
   Volume2,
   VolumeX,
@@ -230,80 +231,25 @@ export function TourViewerClient({ tour }: { tour: PublishedTourRecord }) {
   }, [vrOpen, vrReady, sc]);
 
   function stopVoice() {
-    if (audioRef.current) {
-      try {
-        audioRef.current.pause();
-      } catch {
-        // ignore
-      }
-      audioRef.current = null;
-    }
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore
-      }
-    }
+    stopNaturalVoice();
     setIsSpeaking(false);
   }
 
-  function fallbackSpeech(text: string, onEnd?: () => void) {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      setIsSpeaking(false);
-      onEnd?.();
-      return;
-    }
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = langKey;
-    u.onend = () => {
-      setIsSpeaking(false);
-      onEnd?.();
-    };
-    u.onerror = () => {
-      setIsSpeaking(false);
-      onEnd?.();
-    };
-    setIsSpeaking(true);
-    window.speechSynthesis.speak(u);
-  }
-
   async function speak(text: string, onEnd?: () => void) {
-    stopVoice();
     if (!text.trim()) {
       onEnd?.();
       return;
     }
     setIsSpeaking(true);
-    try {
-      const res = await fetch(TTS_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: text.slice(0, 650),
-          voice: "Aoede",
-          lang: langKey,
-          style: langInfo.style,
-        }),
-      });
-      if (!res.ok) throw new Error("TTS failed");
-      const url = URL.createObjectURL(await res.blob());
-      const a = new Audio(url);
-      audioRef.current = a;
-      a.onended = () => {
-        URL.revokeObjectURL(url);
-        if (audioRef.current === a) audioRef.current = null;
+    await speakNatural(text, {
+      lang: langKey,
+      voice: "Aoede",
+      style: langInfo.style,
+      onEnd: () => {
         setIsSpeaking(false);
         onEnd?.();
-      };
-      a.onerror = () => {
-        URL.revokeObjectURL(url);
-        fallbackSpeech(text, onEnd);
-      };
-      await a.play();
-    } catch {
-      fallbackSpeech(text, onEnd);
-    }
+      },
+    });
   }
 
   function speakCurrent(onEnd?: () => void) {

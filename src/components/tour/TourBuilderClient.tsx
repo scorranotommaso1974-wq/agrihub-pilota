@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
+import { speakNatural, stopNaturalVoice } from "@/lib/voice";
 import {
   Sparkles,
   Plus,
@@ -99,7 +100,7 @@ interface DeliveryReceipt {
   created_at: string;
 }
 
-const TTS_ENDPOINT = "https://contascuola-app.vercel.app/api/tts";
+const TTS_ENDPOINT = "https://agrihub-pilota.vercel.app/api/tts";
 const STORAGE_KEY = "agrihub_pilota_tour_builder_v2";
 
 const CORSO_PRESETS = [
@@ -637,90 +638,27 @@ export function TourBuilderClient() {
   }, []);
 
   function stopVoice() {
-    if (audioRef.current) {
-      try {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
-      } catch {
-        // ignore
-      }
-      audioRef.current = null;
-    }
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore
-      }
-    }
+    stopNaturalVoice();
     setIsSpeaking(false);
   }
 
   const activeLang = LANG_OPTIONS[state.lang] || LANG_OPTIONS["it-IT"];
 
-  function fallbackWebSpeech(text: string, onEnd?: () => void) {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      setIsSpeaking(false);
-      onEnd?.();
-      return;
-    }
-    try {
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = activeLang.id;
-      u.rate = 0.98;
-      u.onend = () => {
-        setIsSpeaking(false);
-        onEnd?.();
-      };
-      u.onerror = () => {
-        setIsSpeaking(false);
-        onEnd?.();
-      };
-      setIsSpeaking(true);
-      window.speechSynthesis.speak(u);
-    } catch {
-      setIsSpeaking(false);
-      onEnd?.();
-    }
-  }
-
   async function speakText(text: string, onEnd?: () => void) {
-    stopVoice();
     if (!text.trim()) {
       onEnd?.();
       return;
     }
     setIsSpeaking(true);
-    try {
-      const res = await fetch(TTS_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: text.slice(0, 650),
-          voice,
-          lang: activeLang.id,
-          style: activeLang.style,
-        }),
-      });
-      if (!res.ok) throw new Error("TTS error");
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      audio.onended = () => {
-        URL.revokeObjectURL(url);
-        if (audioRef.current === audio) audioRef.current = null;
+    await speakNatural(text, {
+      lang: activeLang.id,
+      voice,
+      style: activeLang.style,
+      onEnd: () => {
         setIsSpeaking(false);
         onEnd?.();
-      };
-      audio.onerror = () => {
-        URL.revokeObjectURL(url);
-        fallbackWebSpeech(text, onEnd);
-      };
-      await audio.play();
-    } catch {
-      fallbackWebSpeech(text, onEnd);
-    }
+      },
+    });
   }
 
   function speakScene(scene: TourScene | undefined, onEnd?: () => void) {
