@@ -385,18 +385,18 @@ function createDemoState(): TourState {
       {
         id: "sc_1",
         theme: "cultivar",
-        title: "Uliveto Secolare & Grani Antichi",
+        title: "Uliveto Secolare: Cellina di Nardò & Ogliarola",
         place: "Campagne del Basso Salento",
         story:
-          "Il nostro viaggio parte dalle cultivar storiche che disegnano il paesaggio salentino: l'olivo Cellina di Nardò, l'Ogliarola Salentina e il grano duro Senatore Cappelli, custodi di biodiversità e resilienza climatica.",
-        senses: ["Vista", "Tatto", "Olfatto"],
-        tags: "Cellina di Nardò, Ogliarola Salentina, Grano Senatore Cappelli",
+          "Il nostro viaggio parte dalle cultivar storiche che disegnano il paesaggio salentino: gli ulivi monumentali Cellina di Nardò e Ogliarola Salentina, custodi di biodiversità, resilienza climatica e olio extravergine d'eccellenza.",
+        senses: ["Vista", "Tatto", "Olfatto", "Gusto"],
+        tags: "Cellina di Nardò, Ogliarola Salentina, Olio EVO Km 0",
         image: "/images/salento-uliveto.jpg",
         hotspots: [
           {
             id: "hs_1a",
-            x: 32,
-            y: 46,
+            x: 24,
+            y: 44,
             icon: "🫒",
             title: "Olivo Cellina di Nardò",
             text: "Cultivar autoctona plurisecolare dai tronchi scultorei: regala un olio extravergine fruttato con note di mandorla e frutti di bosco.",
@@ -404,12 +404,21 @@ function createDemoState(): TourState {
           },
           {
             id: "hs_1b",
-            x: 70,
-            y: 60,
-            icon: "🌾",
-            title: "Grano Duro Senatore Cappelli",
-            text: "Selezionato nel 1915, ha spighe alte fino a 1,80 metri e una digeribilità naturale superiore: è la base delle nostre paste artigianali.",
-            fact: "Coltivato senza diserbanti chimici grazie alla sua naturale altezza.",
+            x: 50,
+            y: 69,
+            icon: "☀️",
+            title: "Olio Extravergine & Raccolta",
+            text: "Le olive raccolte a mano vengono molite a freddo entro poche ore per preservare polifenoli, profumo erbaceo e freschezza.",
+            fact: "Filiera cortissima: dall'albero al frantoio locale in giornata.",
+          },
+          {
+            id: "hs_1c",
+            x: 78,
+            y: 46,
+            icon: "🌿",
+            title: "Ogliarola Salentina",
+            text: "Varietà storica dal sapore armonico e dolce-piccante, protagonista della dieta mediterranea e della cucina contadina locale.",
+            fact: "Cultivar simbolo della rigenerazione agricola del Basso Salento.",
           },
         ],
       },
@@ -450,7 +459,7 @@ function createDemoState(): TourState {
         title: "Cucina Km 0: Ciceri e Tria",
         place: "Laboratorio del Gusto Contadino",
         story:
-          "Dalla farina di grano antico e dai ceci dell'entroterra nasce il piatto simbolo della festa contadina: pasta fresca bollita unita a una parte fritta croccante in olio EVO, senza sprechi e con ingredienti a metro zero.",
+          "Dalla farina di grano antico Senatore Cappelli e dai ceci dell'entroterra nasce il piatto simbolo della festa contadina: pasta fresca bollita unita a una parte fritta croccante in olio EVO, senza sprechi e con ingredienti a metro zero.",
         senses: ["Gusto", "Olfatto", "Vista"],
         tags: "Semola Senatore Cappelli, Ceci locali, Olio EVO, Alloro",
         image: SALENTO_GALLERY[5].url,
@@ -461,8 +470,8 @@ function createDemoState(): TourState {
             y: 48,
             icon: "🍝",
             title: "Il Segreto della Tria Fritta",
-            text: "Un terzo delle tagliatelle di sola acqua e semola viene fritto nell'olio extravergine salentino: dona croccantezza e un profumo inconfondibile.",
-            fact: "Piatto vegetale completo: unisce carboidrati antichi e proteine dei legumi.",
+            text: "Un terzo delle tagliatelle di sola acqua e semola di grano Senatore Cappelli viene fritto nell'olio extravergine salentino: dona croccantezza e profumo inconfondibile.",
+            fact: "Piatto vegetale completo: unisce grano antico e proteine dei legumi.",
           },
           {
             id: "hs_3b",
@@ -478,31 +487,40 @@ function createDemoState(): TourState {
       {
         id: "sc_4",
         theme: "tradizioni",
-        title: "La Masseria & i Muretti a Secco",
-        place: "Corte della Masseria Storica",
+        title: "La Masseria, i Muretti a Secco & Taviano",
+        place: "Campagne di Taviano (Basso Salento)",
         story:
-          "Le masserie fortificate e i muretti a secco costruiti senza malta custodiscono la memoria collettiva del lavoro rurale: oggi diventano luoghi di accoglienza, didattica innovativa e futuro sostenibile con Agri-Hub.",
+          "Le masserie fortificate, i muretti a secco costruiti senza malta e le coltivazioni ortofloricole custodiscono la memoria collettiva del lavoro rurale: oggi rivivono con la tracciabilità e il futuro sostenibile di Agri-Hub.",
         senses: ["Vista", "Tatto", "Udito"],
-        tags: "Muretti a Secco UNESCO, Pietra Leccese, Masseria Didattica",
-        image: SALENTO_GALLERY[7].url,
+        tags: "Muretti a Secco UNESCO, Masseria, Floricoltura & Ortofrutta Taviano",
+        image: "/images/salento-hero.jpg",
         hotspots: [
           {
             id: "hs_4a",
-            x: 46,
+            x: 65,
             y: 40,
             icon: "🏛️",
-            title: "Architettura Rurale in Pietra",
-            text: "La pietra locale isola naturalmente dal caldo estivo e racconta secoli di maestria artigiana e vita comunitaria.",
-            fact: "L'arte dei muretti a secco è Patrimonio Immateriale UNESCO dal 2018.",
+            title: "Masseria Storica in Pietra",
+            text: "La pietra locale isola naturalmente dal caldo estivo e racconta secoli di maestria artigiana, ospitalità e vita comunitaria.",
+            fact: "Cuore della didattica rurale e dell'accoglienza nel Salento.",
           },
           {
             id: "hs_4b",
-            x: 76,
-            y: 62,
+            x: 42,
+            y: 74,
             icon: "🤝",
-            title: "Dal Passato ad Agri-Hub",
-            text: "Le tradizioni contadine incontrano il digitale: grazie ad Agri-Hub i giovani promuovono filiera corta, inclusione e turismo lento.",
-            fact: "Progetto realizzato nel percorso formativo Agri-Hub / Erasmus+ KA122 VET.",
+            title: "Muretti a Secco UNESCO",
+            text: "Costruiti incastrando a mano pietre calcaree senza malta: proteggono il suolo dall'erosione e creano microhabitat naturali.",
+            fact: "Patrimonio Culturale Immateriale UNESCO dal 2018.",
+          },
+          {
+            id: "hs_4c",
+            x: 24,
+            y: 58,
+            icon: "🌾",
+            title: "Fiori, Ortofrutta & Agri-Hub",
+            text: "Le serre e i campi di Taviano uniscono tradizione contadina e innovazione digitale: tracciabilità QR, mercati locali e turismo lento.",
+            fact: "Progetto realizzato nel percorso Agri-Hub / Erasmus+ KA122 VET.",
           },
         ],
       },
@@ -1453,6 +1471,43 @@ export function TourBuilderClient() {
       </section>
 
       <div className="mx-auto max-w-7xl px-5 py-7 sm:px-8">
+        {/* SELETTORE OPZIONE A vs OPZIONE B */}
+        <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#1b4332] bg-[#e6f0ea] px-4 py-3.5">
+            <div>
+              <span className="inline-block rounded-full bg-[#1b4332] px-2.5 py-0.5 text-[10px] font-bold text-white uppercase">
+                Opzione A · Attiva qui
+              </span>
+              <h2 className="font-editorial mt-1 text-base font-semibold text-[#1a241f]">
+                🌿 Tour Virtuale del Territorio + Video Promozionale
+              </h2>
+              <p className="text-xs text-[#4a5951]">
+                Crea 4 tappe con foto e hotspot parlanti, registra il video con guida passo-passo e
+                consegna in Galleria con QR Code.
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href="/sistema-solare"
+            className="group flex items-center justify-between gap-3 rounded-2xl border-2 border-[#d8cbb6] bg-gradient-to-r from-[#132a1e] to-[#2d4a39] px-4 py-3.5 text-[#faf8f4] transition-all hover:border-amber-400 hover:shadow-md"
+          >
+            <div>
+              <span className="inline-block rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-[#1a140c] uppercase">
+                Opzione B · Giochino Didattico
+              </span>
+              <h2 className="font-editorial mt-1 text-base font-semibold text-white">
+                🪐 Sistema Solare delle Cultivar Salentine
+              </h2>
+              <p className="text-xs text-[#dce9e0]">
+                Esplora i 7 pianeti-cultivar, sfida i compagni col Quiz oppure crea il tuo nuovo
+                pianeta-cultivar personalizzato!
+              </p>
+            </div>
+            <ChevronRight className="h-5 w-5 shrink-0 text-amber-300 transition-transform group-hover:translate-x-1" />
+          </Link>
+        </div>
+
         {/* PRIVACY-BY-DESIGN BANNER */}
         <div className="mb-5 flex items-start gap-3 rounded-xl border border-[#b7d6c4] bg-[#e6f0ea] px-4 py-3 text-xs text-[#1b4332]">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
@@ -1767,11 +1822,55 @@ export function TourBuilderClient() {
                 <pre className="max-h-80 overflow-y-auto rounded-xl border border-[#32423a] bg-[#16231d] p-4 font-sans text-xs leading-relaxed whitespace-pre-wrap text-[#f5efe4]">
                   {videoScript}
                 </pre>
-                <p className="mt-1.5 text-xs text-[#6f7d75]">
-                  Perfetto anche per il corso <strong>Erasmus+ KA122 VET</strong>: cambia la lingua
-                  in alto a destra su <strong>🇬🇧 English</strong> o <strong>🇪🇸 Español</strong> per
-                  la narrazione vocale AI in lingua straniera!
-                </p>
+                <div className="mt-2.5 rounded-xl border border-[#d8cbb6] bg-[#faf8f4] p-3 text-xs text-[#4a5951]">
+                  <strong className="text-[#1b4332]">
+                    🎬 Come trasformare questo script in Video (in 4 passi):
+                  </strong>
+                  <ol className="mt-1 list-decimal space-y-1 pl-4 text-[11px] leading-relaxed">
+                    <li>
+                      Completa le 4 tappe e clicca <strong>🎬 Regia Video</strong> in alto.
+                    </li>
+                    <li>
+                      Registra lo schermo con <strong>Windows (Win+Alt+R)</strong>,{" "}
+                      <strong>Clipchamp</strong> o <strong>Canva → Presenta e registra</strong>{" "}
+                      mentre la Voce AI legge lo script (o leggi dal Teleprompter).
+                    </li>
+                    <li>
+                      Rifinisci gratis su{" "}
+                      <a
+                        href="https://www.canva.com/it_it/creare/video/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-bold text-[#1b4332] underline"
+                      >
+                        Canva Video
+                      </a>
+                      ,{" "}
+                      <a
+                        href="https://clipchamp.com/it/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-bold text-[#1b4332] underline"
+                      >
+                        Microsoft Clipchamp
+                      </a>{" "}
+                      o{" "}
+                      <a
+                        href="https://www.capcut.com/it-it/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-bold text-[#1b4332] underline"
+                      >
+                        CapCut
+                      </a>{" "}
+                      aggiungendo musica e il <strong>QR Code del Tour</strong> alla fine!
+                    </li>
+                    <li>
+                      Per l&apos;<strong>Erasmus+ KA122 VET</strong>, seleziona{" "}
+                      <strong>🇬🇧 English</strong> o <strong>🇪🇸 Español</strong> in alto!
+                    </li>
+                  </ol>
+                </div>
               </div>
             </div>
           </div>
@@ -2637,21 +2736,80 @@ export function TourBuilderClient() {
 
               <div className="rounded-2xl border border-[#e3ddd0] bg-white p-6">
                 <h3 className="font-editorial text-lg font-semibold text-[#1a241f]">
-                  🎬 Regia Video Promozionale (60–90s)
+                  🎬 Guida Passo-Passo: Come Creare il Video Promozionale (60–90 sec)
                 </h3>
-                <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-[#4a5951]">
+                <ol className="mt-2.5 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-[#4a5951]">
                   <li>
-                    Clicca <strong>Regia Video + Teleprompter</strong> per lo schermo pulito.
+                    <strong>Prepara il Tour &amp; lo Script:</strong> completa le 4 tappe e copia lo{" "}
+                    <em>Script Regia Video</em> dallo Step 1 (puoi leggerlo tu oppure far parlare la
+                    Voce AI!).
                   </li>
                   <li>
-                    Avvia la registrazione schermo (<kbd>Win+G</kbd> / OBS / Canva) oppure attiva{" "}
-                    <strong>Auto-Tour con Voce AI</strong>.
+                    <strong>Apri la Regia Pulita:</strong> clicca{" "}
+                    <strong>🎬 Regia Video + Teleprompter</strong> qui sopra per mettere il tour a
+                    tutto schermo.
                   </li>
                   <li>
-                    Consegna il Tour qui sopra: il docente e i partner Erasmus+ potranno aprirlo
-                    subito via link o QR Code!
+                    <strong>Registra lo schermo mentre esplori le tappe:</strong> su Windows premi{" "}
+                    <kbd className="rounded border border-[#d8d0c0] bg-[#faf8f4] px-1.5 py-0.5 font-mono text-[10px]">
+                      Win + Alt + R
+                    </kbd>{" "}
+                    (oppure usa <strong>Clipchamp → Registra schermo</strong> /{" "}
+                    <strong>Canva → Presenta e registra</strong>) mentre premi{" "}
+                    <strong>▶️ Auto-Tour + Voce AI</strong> o clicchi gli hotspot.
+                  </li>
+                  <li>
+                    <strong>Monta e rifinisci (gratis e senza filigrana):</strong> carica la
+                    registrazione su una delle piattaforme consigliate qui sotto, aggiungi un titolo
+                    iniziale, una musica leggera e nell&apos;ultimo fotogramma inserisci il{" "}
+                    <strong>QR Code del tuo Tour</strong>!
+                  </li>
+                  <li>
+                    <strong>Consegna:</strong> premi <strong>🚀 Consegna &amp; Pubblica Online</strong>{" "}
+                    qui sopra per pubblicare il tour nella Galleria Agri-Hub e mostra il video al
+                    docente!
                   </li>
                 </ol>
+
+                <div className="mt-4 border-t border-[#f2ede2] pt-3.5">
+                  <p className="mb-2 text-[11px] font-bold tracking-wider text-[#1b4332] uppercase">
+                    🧰 Piattaforme gratuite consigliate per creare il video:
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href="https://www.canva.com/it_it/creare/video/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#b7d6c4] bg-[#e6f0ea] px-3 py-1.5 text-xs font-bold text-[#1b4332] hover:bg-[#d5e8dc]"
+                    >
+                      🎨 Canva Video (Consigliato scuola) ↗
+                    </a>
+                    <a
+                      href="https://clipchamp.com/it/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#d8d0c0] bg-[#faf8f4] px-3 py-1.5 text-xs font-bold text-[#1a241f] hover:bg-[#f2ede2]"
+                    >
+                      💻 Microsoft Clipchamp (Già su Windows 11) ↗
+                    </a>
+                    <a
+                      href="https://www.capcut.com/it-it/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#d8d0c0] bg-[#faf8f4] px-3 py-1.5 text-xs font-bold text-[#1a241f] hover:bg-[#f2ede2]"
+                    >
+                      📱 CapCut (Ideale da smartphone) ↗
+                    </a>
+                    <a
+                      href="https://obsproject.com/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#d8d0c0] bg-[#faf8f4] px-3 py-1.5 text-xs font-bold text-[#1a241f] hover:bg-[#f2ede2]"
+                    >
+                      🎥 OBS Studio (Registrazione PC) ↗
+                    </a>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

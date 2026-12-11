@@ -292,13 +292,21 @@ export default async function HomePage() {
               anche per Meta Quest VR.
             </p>
           </div>
-          <Link
-            href="/tour-builder"
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#1b4332] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#2d6a4f]"
-          >
-            Apri Tour Virtuale Builder
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+          <div className="flex shrink-0 flex-wrap gap-2.5">
+            <Link
+              href="/tour-builder"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1b4332] px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#2d6a4f]"
+            >
+              Opzione A: Tour Builder
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/sistema-solare"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#1b4332] bg-white px-5 py-3.5 text-sm font-semibold text-[#1b4332] transition-colors hover:bg-[#f2ede2]"
+            >
+              🪐 Opzione B: Sistema Solare Cultivar
+            </Link>
+          </div>
         </div>
       </section>
 
