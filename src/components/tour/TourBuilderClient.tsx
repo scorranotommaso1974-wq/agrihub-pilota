@@ -2831,6 +2831,12 @@ export function TourBuilderClient() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/presentazione"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1b4332] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[#2d6a4f]"
+                >
+                  📽️ Modalità Presentazione (Demo Day)
+                </Link>
                 <button
                   type="button"
                   onClick={() => void fetchGallery()}

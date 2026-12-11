@@ -84,6 +84,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/presentazione" className="hover:text-[#1b4332] hover:underline">
+                  📽️ Modalità Presentazione (Demo Day Live)
+                </Link>
+              </li>
+              <li>
                 <Link href="/operatori" className="hover:text-[#1b4332] hover:underline">
                   Area Operatori &amp; Diario di Campo
                 </Link>

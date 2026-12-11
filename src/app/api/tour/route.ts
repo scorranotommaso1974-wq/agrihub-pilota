@@ -25,6 +25,7 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const codice = searchParams.get("codice")?.trim();
   const corso = searchParams.get("corso")?.trim();
+  const includeFull = searchParams.get("full") === "1";
 
   if (codice) {
     const { data, error } = await sb
@@ -43,11 +44,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ tour: data, connected: true });
   }
 
+  const selectCols = includeFull
+    ? "*"
+    : "id, created_at, codice_breve, titolo, slogan, team, classe_corso, territorio, piattaforma, lingua, cover_image, num_tappe, pubblicato";
+
   let query = sb
     .from("tour_virtuali")
-    .select(
-      "id, created_at, codice_breve, titolo, slogan, team, classe_corso, territorio, piattaforma, lingua, cover_image, num_tappe, pubblicato"
-    )
+    .select(selectCols)
     .eq("pubblicato", true)
     .order("created_at", { ascending: false })
     .limit(100);

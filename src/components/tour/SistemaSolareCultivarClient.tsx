@@ -1615,16 +1615,24 @@ ${scClose}</body></html>`;
                   online (e visibili anche nella Galleria generale di /tour-builder!).
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => void fetchSolarGallery()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${galleryLoading ? "animate-spin" : ""}`}
-                />
-                Aggiorna
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/presentazione"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-black text-[#1a140c] hover:bg-amber-300"
+                >
+                  📽️ Modalità Presentazione
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void fetchSolarGallery()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${galleryLoading ? "animate-spin" : ""}`}
+                  />
+                  Aggiorna
+                </button>
+              </div>
             </div>
 
             {gallery.length === 0 ? (
