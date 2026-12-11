@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import QRCode from "qrcode";
 import {
   Sparkles,
   Volume2,
@@ -17,12 +18,18 @@ import {
   Gamepad2,
   Wrench,
   Trash2,
+  Upload,
+  Send,
+  Copy,
+  ExternalLink,
+  Globe2,
+  RefreshCw,
 } from "lucide-react";
 
-type Mode = "esplora" | "gioca" | "crea";
-type LangId = "it-IT" | "en-GB" | "es-ES";
+type Mode = "esplora" | "gioca" | "crea" | "galleria";
+export type SolarLangId = "it-IT" | "en-GB" | "es-ES";
 
-interface CultivarPlanet {
+export interface CultivarPlanet {
   id: string;
   name: string;
   subtitle: string;
@@ -38,14 +45,51 @@ interface CultivarPlanet {
   sense: string;
   description: string;
   curiosity: string;
+  image?: string;
   quizQuestion: string;
   quizOptions: string[];
   quizCorrect: number;
   custom?: boolean;
 }
 
+interface GallerySolarItem {
+  id: number;
+  created_at: string;
+  codice_breve: string;
+  titolo: string;
+  team: string;
+  classe_corso: string;
+  lingua: string;
+  piattaforma: string;
+  num_tappe: number;
+}
+
+interface SolarReceipt {
+  codice_breve: string;
+  titolo: string;
+  team: string;
+  classe_corso: string;
+  shareUrl: string;
+  qrDataUrl: string;
+}
+
+interface Props {
+  initialPlanets?: CultivarPlanet[];
+  initialTeam?: string;
+  initialCorso?: string;
+  initialLang?: SolarLangId;
+  publishedCode?: string;
+}
+
 const TTS_ENDPOINT = "https://contascuola-app.vercel.app/api/tts";
-const STORAGE_KEY = "agrihub_sistema_solare_cultivar_v1";
+const STORAGE_KEY = "agrihub_sistema_solare_cultivar_v2";
+
+const CORSO_PRESETS = [
+  "Corso AgriHub",
+  "Erasmus+ KA122 VET",
+  "3ª Turismo",
+  "4ª AFM",
+];
 
 const DEFAULT_PLANETS: CultivarPlanet[] = [
   {
@@ -66,6 +110,7 @@ const DEFAULT_PLANETS: CultivarPlanet[] = [
       "Cultivar autoctona salentina plurisecolare dai tronchi monumentali. Produce un olio extravergine ricco di polifenoli dal profilo fruttato intenso.",
     curiosity:
       "Alcuni esemplari nel Salento superano i 500 anni di età e sono tutelati come alberi monumentali.",
+    image: "/images/salento-uliveto.jpg",
     quizQuestion:
       "Quale cultivar storica di olivo salentino regala un olio EVO con note di mandorla e frutti di bosco?",
     quizOptions: [
@@ -229,8 +274,7 @@ const DEFAULT_PLANETS: CultivarPlanet[] = [
       "Il Mugnulo è un antico cavolo broccolo salentino dal sapore dolce e tenero; insieme al Fico Dottato rappresenta la biodiversità degli orti familiari.",
     curiosity:
       "Produce ricacci continui per mesi, garantendo verdure fresche a Km 0 per tutto l'inverno.",
-    quizQuestion:
-      "Cos'è il 'Mugnulo' nella tradizione orticola del Salento?",
+    quizQuestion: "Cos'è il 'Mugnulo' nella tradizione orticola del Salento?",
     quizOptions: [
       "Un antico cavolo broccolo salentino dal gusto dolce",
       "Un tipo di pietra leccese",
@@ -250,7 +294,20 @@ const PLANET_COLORS = [
   { label: "Blu Mare", color: "#0f766e", glow: "#5eead4" },
 ];
 
-const PLANET_EMOJIS = ["🫒", "🌾", "🥕", "🥔", "🍇", "🍅", "🥦", "🍋", "🌻", "🫑", "🧄", "🍯"];
+const PLANET_EMOJIS = [
+  "🫒",
+  "🌾",
+  "🥕",
+  "🥔",
+  "🍇",
+  "🍅",
+  "🥦",
+  "🍋",
+  "🌻",
+  "🫑",
+  "🧄",
+  "🍯",
+];
 
 function escHtml(s: string): string {
   return String(s || "")
@@ -260,23 +317,38 @@ function escHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-export function SistemaSolareCultivarClient() {
-  const [planets, setPlanets] = useState<CultivarPlanet[]>(DEFAULT_PLANETS);
+export function SistemaSolareCultivarClient({
+  initialPlanets,
+  initialTeam,
+  initialCorso,
+  initialLang,
+  publishedCode,
+}: Props = {}) {
+  const isSharedView = Boolean(publishedCode);
+
+  const [planets, setPlanets] = useState<CultivarPlanet[]>(
+    initialPlanets && initialPlanets.length > 0 ? initialPlanets : DEFAULT_PLANETS
+  );
   const [hydrated, setHydrated] = useState(false);
   const [mode, setMode] = useState<Mode>("esplora");
-  const [selectedId, setSelectedId] = useState<string>(DEFAULT_PLANETS[0].id);
+  const [selectedId, setSelectedId] = useState<string>(
+    (initialPlanets && initialPlanets[0]?.id) || DEFAULT_PLANETS[0].id
+  );
   const [paused, setPaused] = useState(false);
-  const [lang, setLang] = useState<LangId>("it-IT");
+  const [lang, setLang] = useState<SolarLangId>(initialLang || "it-IT");
   const [isSpeaking, setIsSpeaking] = useState(false);
 
-  // Quiz game state
+  // Quiz state
   const [quizIdx, setQuizIdx] = useState(0);
   const [score, setScore] = useState(0);
   const [answered, setAnswered] = useState<number | null>(null);
   const [quizDone, setQuizDone] = useState(false);
 
   // Custom planet builder state (Opzione B!)
-  const [teamName, setTeamName] = useState("Team Cultivar Salento");
+  const [teamName, setTeamName] = useState(
+    initialTeam || "Team Cultivar Salento"
+  );
+  const [corso, setCorso] = useState(initialCorso || "Corso AgriHub");
   const [newName, setNewName] = useState("");
   const [newSub, setNewSub] = useState("Pianeta della Biodiversità");
   const [newEmoji, setNewEmoji] = useState("🌻");
@@ -285,45 +357,79 @@ export function SistemaSolareCultivarClient() {
   const [newZone, setNewZone] = useState("Taviano & Basso Salento");
   const [newRecipe, setNewRecipe] = useState("");
   const [newDesc, setNewDesc] = useState("");
+  const [newImage, setNewImage] = useState<string>("");
   const [newQuizQ, setNewQuizQ] = useState("");
   const [newOpt0, setNewOpt0] = useState("");
   const [newOpt1, setNewOpt1] = useState("");
   const [newOpt2, setNewOpt2] = useState("");
 
+  // Supabase upload & gallery state
+  const [submitting, setSubmitting] = useState(false);
+  const [receipt, setReceipt] = useState<SolarReceipt | null>(null);
+  const [gallery, setGallery] = useState<GallerySolarItem[]>([]);
+  const [galleryLoading, setGalleryLoading] = useState(false);
+
   const [toast, setToast] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
+  const notify = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  const fetchSolarGallery = useCallback(async () => {
+    setGalleryLoading(true);
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as {
-          planets?: CultivarPlanet[];
-          teamName?: string;
-        };
-        if (parsed.planets && parsed.planets.length >= 4) {
-          setPlanets(parsed.planets);
-        }
-        if (parsed.teamName) setTeamName(parsed.teamName);
-      }
+      const res = await fetch("/api/tour", { cache: "no-store" });
+      const data = (await res.json()) as { tours?: GallerySolarItem[] };
+      const all = Array.isArray(data.tours) ? data.tours : [];
+      setGallery(all.filter((t) => t.piattaforma === "sistema-solare"));
     } catch {
-      // keep defaults
+      // ignore offline
+    } finally {
+      setGalleryLoading(false);
     }
-    setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!isSharedView) {
+      try {
+        const raw =
+          window.localStorage.getItem(STORAGE_KEY) ||
+          window.localStorage.getItem("agrihub_sistema_solare_cultivar_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw) as {
+            planets?: CultivarPlanet[];
+            teamName?: string;
+            corso?: string;
+          };
+          if (parsed.planets && parsed.planets.length >= 4) {
+            setPlanets(parsed.planets);
+          }
+          if (parsed.teamName) setTeamName(parsed.teamName);
+          if (parsed.corso) setCorso(parsed.corso);
+        }
+      } catch {
+        // keep defaults
+      }
+    }
+    setHydrated(true);
+    void fetchSolarGallery();
+  }, [isSharedView, fetchSolarGallery]);
+
+  useEffect(() => {
+    if (!hydrated || isSharedView) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ planets, teamName })
+        JSON.stringify({ planets, teamName, corso })
       );
     } catch {
       // ignore
     }
-  }, [planets, teamName, hydrated]);
+  }, [planets, teamName, corso, hydrated, isSharedView]);
 
   useEffect(() => {
     return () => {
@@ -331,12 +437,6 @@ export function SistemaSolareCultivarClient() {
       if (toastTimer.current) clearTimeout(toastTimer.current);
     };
   }, []);
-
-  function notify(msg: string) {
-    setToast(msg);
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 3200);
-  }
 
   function stopVoice() {
     if (audioRef.current) {
@@ -404,6 +504,105 @@ export function SistemaSolareCultivarClient() {
     [planets, selectedId]
   );
 
+  // Upload photo for custom planet (Canvas resize)
+  function handlePlanetPhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new window.Image();
+      img.onload = () => {
+        const maxW = 900;
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setNewImage(canvas.toDataURL("image/jpeg", 0.78));
+        notify("📸 Foto della cultivar caricata e ottimizzata!");
+      };
+      if (typeof ev.target?.result === "string") {
+        img.src = ev.target.result;
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // Upload / Deliver entire Solar System game directly to Supabase!
+  async function publishSolarToSupabase() {
+    if (!teamName.trim() || teamName.trim().length < 2) {
+      notify("⚠️ Inserisci il nome del Team / Codice Studente prima di consegnare.");
+      setMode("crea");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const customCount = planets.filter((p) => p.custom).length;
+      const title =
+        customCount > 0
+          ? `🪐 Sistema Solare Cultivar (+${customCount} nuove) — ${teamName.trim()}`
+          : `🪐 Sistema Solare delle Cultivar Salentine — ${teamName.trim()}`;
+
+      const res = await fetch("/api/tour", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          titolo: title,
+          slogan: `Gioco interattivo con ${planets.length} pianeti-cultivar salentine e quiz biodiversità.`,
+          team: teamName.trim(),
+          classe_corso: corso || "Corso AgriHub",
+          territorio: "Taviano & Salento (LE)",
+          piattaforma: "sistema-solare",
+          lingua: lang,
+          planets,
+          tour_json: {
+            kind: "sistema-solare",
+            teamName: teamName.trim(),
+            corso: corso || "Corso AgriHub",
+            lang,
+            planets,
+          },
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        sharePath?: string;
+        tour?: {
+          codice_breve: string;
+          titolo: string;
+          team: string;
+          classe_corso: string;
+        };
+      };
+      if (!res.ok || !data.ok || !data.tour) {
+        throw new Error(data.error || "Errore durante la consegna.");
+      }
+
+      const shareUrl = `${window.location.origin}${data.sharePath}`;
+      const qrDataUrl = await QRCode.toDataURL(shareUrl, { width: 220, margin: 2 });
+      setReceipt({
+        codice_breve: data.tour.codice_breve,
+        titolo: data.tour.titolo,
+        team: data.tour.team,
+        classe_corso: data.tour.classe_corso,
+        shareUrl,
+        qrDataUrl,
+      });
+      notify(`🚀 Sistema Solare consegnato! Codice #${data.tour.codice_breve}`);
+      void fetchSolarGallery();
+    } catch (err) {
+      notify(
+        `❌ ${err instanceof Error ? err.message : "Errore consegna su Supabase"}`
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   // Quiz handlers
   const currentQ = planets[quizIdx];
 
@@ -432,7 +631,6 @@ export function SistemaSolareCultivarClient() {
     }
   }
 
-  // Add custom planet (Opzione B Builder)
   function addCustomPlanet(e: React.FormEvent) {
     e.preventDefault();
     if (!newName.trim() || !newDesc.trim()) {
@@ -457,6 +655,7 @@ export function SistemaSolareCultivarClient() {
       sense: "Vista, Olfatto & Gusto",
       description: newDesc.trim(),
       curiosity: `Cultivar aggiunta dal gruppo ${teamName} nel laboratorio Agri-Hub!`,
+      image: newImage || undefined,
       quizQuestion:
         newQuizQ.trim() ||
         `Quale territorio valorizza la cultivar storica "${newName.trim()}"?`,
@@ -473,6 +672,7 @@ export function SistemaSolareCultivarClient() {
     setNewName("");
     setNewRecipe("");
     setNewDesc("");
+    setNewImage("");
     setNewQuizQ("");
     setNewOpt0("");
     setNewOpt1("");
@@ -487,7 +687,6 @@ export function SistemaSolareCultivarClient() {
     notify("🗑️ Pianeta personalizzato rimosso.");
   }
 
-  // Export standalone HTML game for students (Opzione B deliverable!)
   function exportGameHTML() {
     const dataStr = JSON.stringify({ teamName, planets }).replace(/</g, "\\u003c");
     const scOpen = "<sc" + "ript>";
@@ -537,8 +736,9 @@ ${scOpen}
         return '<div class="orb" style="width:'+(rPct*2)+'%;height:'+(rPct*2)+'%"></div>'+
           '<button class="pl" title="'+esc(pl.name)+'" style="left:'+x+'%;top:'+y+'%;background:'+pl.color+'" onclick="sel='+i+';render()">'+pl.emoji+'</button>';
       }).join('');
+      const imgHtml = p.image ? '<img src="'+p.image+'" style="width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin-bottom:10px;"/>' : '';
       app.innerHTML='<div class="grid"><div class="solar"><div class="sun">☀️<span>SALENTO</span></div>'+items+'</div>'+
-        '<div class="card"><div style="font-size:2rem">'+p.emoji+'</div><h2 style="font-family:Georgia,serif;margin:4px 0">'+esc(p.name)+'</h2>'+
+        '<div class="card">'+imgHtml+'<div style="font-size:2rem">'+p.emoji+'</div><h2 style="font-family:Georgia,serif;margin:4px 0">'+esc(p.name)+'</h2>'+
         '<div style="color:#fde68a;font-size:.84rem;font-weight:700">'+esc(p.subtitle)+' · '+esc(p.season)+'</div>'+
         '<p style="line-height:1.55;font-size:.92rem">'+esc(p.description)+'</p>'+
         '<p style="font-size:.84rem"><strong>🍝 Ricetta Km 0:</strong> '+esc(p.recipe)+'<br/><strong>📍 Zona:</strong> '+esc(p.zone)+'<br/><strong>✨ Curiosità:</strong> '+esc(p.curiosity)+'</p></div></div>';
@@ -585,18 +785,25 @@ ${scClose}</body></html>`;
       <section className="border-b border-white/15 bg-gradient-to-r from-[#0c1a13] via-[#163628] to-[#3f2414]">
         <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <Link
-              href="/tour-builder"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-semibold hover:bg-white/20"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Torna al Virtual Tour Builder (Opzione A)
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/tour-builder"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-semibold hover:bg-white/20"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Tour Builder (Opzione A)
+              </Link>
+              {publishedCode && (
+                <span className="font-code rounded-full bg-amber-400/20 px-3 py-1 text-xs font-bold text-amber-200">
+                  #{publishedCode} · {teamName} ({corso})
+                </span>
+              )}
+            </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={lang}
-                onChange={(e) => setLang(e.target.value as LangId)}
+                onChange={(e) => setLang(e.target.value as SolarLangId)}
                 className="rounded-lg border border-white/25 bg-black/30 px-2.5 py-1.5 text-xs font-semibold text-white"
               >
                 <option value="it-IT" className="text-black">
@@ -621,13 +828,25 @@ ${scClose}</body></html>`;
                 </button>
               )}
 
+              {!isSharedView && (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void publishSolarToSupabase()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-60"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  {submitting ? "Consegna..." : "🚀 Consegna Online"}
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={exportGameHTML}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#b85d3b] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#9a4626]"
               >
                 <Download className="h-3.5 w-3.5" />
-                Scarica il tuo Gioco (.html)
+                Scarica (.html)
               </button>
             </div>
           </div>
@@ -640,9 +859,9 @@ ${scClose}</body></html>`;
           </h1>
           <p className="mt-2 max-w-3xl text-sm text-[#dce9e0]">
             Al centro splende il <strong>Sole del Salento &amp; Agri-Hub</strong>; attorno orbitano
-            le cultivar storiche, ciascuna con la sua stagione, i sensi e la ricetta Km 0. Esplora i
-            pianeti, gioca al <strong>Quiz Custode della Biodiversità</strong> oppure{" "}
-            <strong>crea un nuovo pianeta-cultivar</strong> per sfidare i compagni!
+            le cultivar storiche, ciascuna con stagione, sensi, foto e ricetta Km 0. Esplora, gioca
+            al Quiz, <strong>crea il tuo pianeta-cultivar con foto</strong> e{" "}
+            <strong>consegnalo in 1 clic nella Galleria Online</strong>!
           </p>
 
           {/* MODE TABS */}
@@ -657,7 +876,7 @@ ${scClose}</body></html>`;
               }`}
             >
               <Compass className="h-4 w-4" />
-              1. Esplora il Sistema Solare ({planets.length} Pianeti)
+              1. Esplora ({planets.length} Pianeti)
             </button>
             <button
               type="button"
@@ -669,34 +888,102 @@ ${scClose}</body></html>`;
               }`}
             >
               <Gamepad2 className="h-4 w-4" />
-              2. Gioca alla Sfida Quiz ({planets.length} Domande)
+              2. Gioca al Quiz ({planets.length} Domande)
             </button>
-            <button
-              type="button"
-              onClick={() => setMode("crea")}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
-                mode === "crea"
-                  ? "bg-[#b85d3b] text-white"
-                  : "border border-white/25 bg-white/10 text-white hover:bg-white/20"
-              }`}
-            >
-              <Wrench className="h-4 w-4" />
-              3. Crea un Pianeta-Cultivar (Builder Studenti)
-            </button>
+            {!isSharedView && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setMode("crea")}
+                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
+                    mode === "crea"
+                      ? "bg-[#b85d3b] text-white"
+                      : "border border-white/25 bg-white/10 text-white hover:bg-white/20"
+                  }`}
+                >
+                  <Wrench className="h-4 w-4" />
+                  3. Crea Pianeta &amp; Carica Foto
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("galleria");
+                    void fetchSolarGallery();
+                  }}
+                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
+                    mode === "galleria"
+                      ? "bg-sky-500 text-[#0c1a13]"
+                      : "border border-white/25 bg-white/10 text-white hover:bg-white/20"
+                  }`}
+                >
+                  <Globe2 className="h-4 w-4" />
+                  4. Galleria Consegnati ({gallery.length})
+                </button>
+              </>
+            )}
           </div>
         </div>
       </section>
 
       <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+        {/* RICEVUTA DI CONSEGNA SUPABASE (SE APPENA CONSEGNATO) */}
+        {receipt && (
+          <div className="mb-6 flex flex-col items-center justify-between gap-5 rounded-3xl border-2 border-emerald-400/70 bg-emerald-950/75 p-5 shadow-xl sm:flex-row">
+            <div className="flex-1">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400 px-3 py-0.5 text-xs font-black text-[#0c1a13]">
+                ✅ Consegnato nella Galleria Online! Codice #{receipt.codice_breve}
+              </span>
+              <h2 className="font-editorial mt-2 text-xl font-semibold text-white">
+                {receipt.titolo}
+              </h2>
+              <p className="text-xs text-emerald-200">
+                {receipt.team} · {receipt.classe_corso} — link pubblico giocabile subito!
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link
+                  href={`/tour/${receipt.codice_breve}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-2 text-xs font-black text-[#1a140c]"
+                >
+                  Apri Gioco Pubblicato
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(receipt.shareUrl);
+                    notify("📋 Link pubblico copiato!");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copia Link
+                </button>
+              </div>
+            </div>
+            {receipt.qrDataUrl && (
+              <div className="shrink-0 rounded-2xl bg-white p-2 text-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={receipt.qrDataUrl}
+                  alt="QR Code Sistema Solare"
+                  className="h-28 w-28"
+                />
+                <span className="mt-1 block text-[10px] font-bold text-[#1a241f]">
+                  QR Code #{receipt.codice_breve}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* ============================================================== */}
         {/* MODE 1: ESPLORA IL SISTEMA SOLARE                              */}
         {/* ============================================================== */}
         {mode === "esplora" && selectedPlanet && (
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-            {/* ORBITAL CANVAS */}
             <div className="lg:col-span-7">
               <div className="relative mx-auto aspect-square w-full max-w-[660px] overflow-hidden rounded-3xl border border-white/15 bg-[radial-gradient(circle_at_center,rgba(253,224,71,0.14)_0%,rgba(22,54,40,0.5)_40%,rgba(9,20,14,0.95)_78%)] shadow-2xl">
-                {/* Control pill */}
                 <div className="absolute top-3 left-3 z-20 flex gap-2">
                   <button
                     type="button"
@@ -710,7 +997,6 @@ ${scClose}</body></html>`;
                   </span>
                 </div>
 
-                {/* SUN AT CENTER */}
                 <div className="absolute top-1/2 left-1/2 z-10 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full bg-[radial-gradient(circle,#fef08a_0%,#f59e0b_65%,#b45309_100%)] text-center text-[#231811] shadow-[0_0_55px_rgba(253,224,71,0.65)]">
                   <span className="text-2xl leading-none">☀️</span>
                   <span className="mt-0.5 text-[10px] font-black tracking-wider uppercase">
@@ -719,7 +1005,6 @@ ${scClose}</body></html>`;
                   <span className="text-[9px] font-bold opacity-80">Agri-Hub</span>
                 </div>
 
-                {/* ORBITS & PLANETS */}
                 {planets.map((p, idx) => {
                   const pctRadius = 15 + (idx * 31) / Math.max(1, planets.length - 1);
                   const diameterPct = pctRadius * 2;
@@ -764,7 +1049,6 @@ ${scClose}</body></html>`;
                 })}
               </div>
 
-              {/* QUICK PLANET PILLS */}
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 {planets.map((p) => (
                   <button
@@ -783,8 +1067,18 @@ ${scClose}</body></html>`;
               </div>
             </div>
 
-            {/* PLANET INSPECTOR CARD */}
             <div className="rounded-3xl border border-white/15 bg-white/8 p-6 backdrop-blur-md lg:col-span-5">
+              {selectedPlanet.image && (
+                <div className="mb-4 overflow-hidden rounded-2xl border border-white/15">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={selectedPlanet.image}
+                    alt={selectedPlanet.name}
+                    className="h-44 w-full object-cover"
+                  />
+                </div>
+              )}
+
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div
@@ -805,7 +1099,7 @@ ${scClose}</body></html>`;
                     </h2>
                   </div>
                 </div>
-                {selectedPlanet.custom && (
+                {selectedPlanet.custom && !isSharedView && (
                   <button
                     type="button"
                     onClick={() => removeCustomPlanet(selectedPlanet.id)}
@@ -862,7 +1156,7 @@ ${scClose}</body></html>`;
                   className="inline-flex items-center gap-2 rounded-xl border border-amber-300/60 bg-amber-500/20 px-4 py-2.5 text-xs font-bold text-amber-200 hover:bg-amber-500/30"
                 >
                   <Gamepad2 className="h-4 w-4" />
-                  Metti alla prova con il Quiz →
+                  Gioca al Quiz →
                 </button>
               </div>
             </div>
@@ -881,7 +1175,10 @@ ${scClose}</body></html>`;
                   Sfida Completata!
                 </h2>
                 <p className="mt-2 text-lg text-amber-200">
-                  Punteggio: <strong>{score} / {planets.length}</strong>
+                  Punteggio:{" "}
+                  <strong>
+                    {score} / {planets.length}
+                  </strong>
                 </p>
                 <div className="mx-auto mt-4 max-w-md rounded-2xl border border-emerald-400/40 bg-emerald-950/60 p-4 text-xs leading-relaxed text-emerald-100">
                   {score >= Math.ceil(planets.length * 0.75)
@@ -897,14 +1194,16 @@ ${scClose}</body></html>`;
                     <RotateCcw className="h-4 w-4" />
                     Rigioca la Sfida
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setMode("crea")}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#b85d3b] px-5 py-2.5 text-xs font-bold text-white"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Crea la tua Domanda-Pianeta
-                  </button>
+                  {!isSharedView && (
+                    <button
+                      type="button"
+                      onClick={() => setMode("crea")}
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#b85d3b] px-5 py-2.5 text-xs font-bold text-white"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Crea la tua Domanda-Pianeta
+                    </button>
+                  )}
                 </div>
               </div>
             ) : (
@@ -984,9 +1283,9 @@ ${scClose}</body></html>`;
         )}
 
         {/* ============================================================== */}
-        {/* MODE 3: BUILDER PIANETA-CULTIVAR (OPZIONE B STUDENTI!)         */}
+        {/* MODE 3: BUILDER PIANETA-CULTIVAR + UPLOAD FOTO & CONSEGNA      */}
         {/* ============================================================== */}
-        {mode === "crea" && (
+        {mode === "crea" && !isSharedView && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <form
               onSubmit={addCustomPlanet}
@@ -998,8 +1297,8 @@ ${scClose}</body></html>`;
                     🛠️ Aggiungi un Pianeta-Cultivar al Sistema Solare
                   </h2>
                   <p className="text-xs text-[#c8e0d2]">
-                    Ogni pianeta creato entra subito in orbita, si aggiunge al Quiz e viene incluso
-                    nel gioco `.html` scaricabile!
+                    Puoi caricare una foto della cultivar, metterla in orbita e consegnare il gioco
+                    online in 1 clic!
                   </p>
                 </div>
                 <button
@@ -1018,10 +1317,10 @@ ${scClose}</body></html>`;
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              <div className="mb-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-amber-200">
-                    Nome Team / Classe (GDPR-safe)
+                    Nome Team / Codice Studente (GDPR-safe)
                   </label>
                   <input
                     type="text"
@@ -1032,6 +1331,25 @@ ${scClose}</body></html>`;
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-amber-200">
+                    Corso / Percorso (per la Galleria Consegne)
+                  </label>
+                  <select
+                    value={corso}
+                    onChange={(e) => setCorso(e.target.value)}
+                    className="w-full rounded-xl border border-white/20 bg-black/30 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                  >
+                    {CORSO_PRESETS.map((c) => (
+                      <option key={c} value={c} className="text-black">
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-amber-200">
                     Nome della Cultivar / Prodotto Km 0 *
                   </label>
                   <input
@@ -1039,7 +1357,7 @@ ${scClose}</body></html>`;
                     required
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
-                    placeholder="Es. Cipolla Rossa di Acquaviva / Zafferano del Salento"
+                    placeholder="Es. Cipolla Rossa / Zafferano del Salento"
                     className="w-full rounded-xl border border-white/20 bg-black/30 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
                   />
                 </div>
@@ -1068,6 +1386,20 @@ ${scClose}</body></html>`;
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-amber-200">
+                    Comune / Zona del Salento
+                  </label>
+                  <input
+                    type="text"
+                    value={newZone}
+                    onChange={(e) => setNewZone(e.target.value)}
+                    className="w-full rounded-xl border border-white/20 bg-black/30 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-amber-200">
                     Stagione
                   </label>
                   <input
@@ -1079,14 +1411,37 @@ ${scClose}</body></html>`;
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-amber-200">
-                    Comune / Zona del Salento
+                    📷 Foto della Cultivar (facoltativa)
                   </label>
-                  <input
-                    type="text"
-                    value={newZone}
-                    onChange={(e) => setNewZone(e.target.value)}
-                    className="w-full rounded-xl border border-white/20 bg-black/30 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
-                  />
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-500">
+                      <Upload className="h-3.5 w-3.5" />
+                      Carica Foto
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePlanetPhotoUpload}
+                        className="hidden"
+                      />
+                    </label>
+                    {newImage && (
+                      <div className="flex items-center gap-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={newImage}
+                          alt="Anteprima"
+                          className="h-9 w-12 rounded-lg border border-white/30 object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setNewImage("")}
+                          className="text-xs text-red-300 underline"
+                        >
+                          Rimuovi
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -1149,7 +1504,6 @@ ${scClose}</body></html>`;
                 </div>
               </div>
 
-              {/* QUIZ QUESTION BUILDER */}
               <div className="mt-4 rounded-2xl border border-white/15 bg-black/25 p-4">
                 <p className="mb-2 text-xs font-bold text-emerald-300">
                   🎮 Domanda Quiz per sfidare i compagni (opzionale)
@@ -1186,7 +1540,7 @@ ${scClose}</body></html>`;
                 </div>
               </div>
 
-              <div className="mt-5 flex flex-wrap gap-3">
+              <div className="mt-5 flex flex-wrap gap-2.5">
                 <button
                   type="submit"
                   className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-xs font-black text-[#1a140c] hover:bg-amber-400"
@@ -1196,11 +1550,22 @@ ${scClose}</body></html>`;
                 </button>
                 <button
                   type="button"
+                  disabled={submitting}
+                  onClick={() => void publishSolarToSupabase()}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-60"
+                >
+                  <Send className="h-4 w-4" />
+                  {submitting
+                    ? "Consegna in corso..."
+                    : "🚀 Consegna & Pubblica Online"}
+                </button>
+                <button
+                  type="button"
                   onClick={exportGameHTML}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-500"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20"
                 >
                   <Download className="h-4 w-4" />
-                  Scarica il Gioco Completo (.html)
+                  Scarica Offline (.html)
                 </button>
               </div>
             </form>
@@ -1219,20 +1584,109 @@ ${scClose}</body></html>`;
                   <em>Fico Dottato, Zafferano, Miele, Cipolla, Legumi antichi</em>).
                 </li>
                 <li>
-                  <strong>Crea il Pianeta</strong> qui a sinistra inserendo descrizione, ricetta Km
-                  0 e una domanda quiz per i compagni.
+                  <strong>Crea il Pianeta</strong> qui a sinistra (puoi anche{" "}
+                  <strong>caricare una foto</strong> della cultivar!) e aggiungi una domanda quiz.
                 </li>
                 <li>
-                  <strong>Testa il Quiz</strong> nella scheda <em>Gioca alla Sfida</em> e verifica
-                  che la tua domanda funzioni!
+                  <strong>Testa il Quiz</strong> nella scheda <em>2. Gioca al Quiz</em> per
+                  verificare che tutto funzioni!
                 </li>
                 <li>
-                  <strong>Scarica il Gioco (.html)</strong> oppure registra un mini-video di 60
-                  secondi mostrando il tuo Sistema Solare con <strong>Canva</strong> o{" "}
-                  <strong>Microsoft Clipchamp</strong>!
+                  Clicca <strong>🚀 Consegna &amp; Pubblica Online</strong> per ottenere il{" "}
+                  <strong>link giocabile + QR Code</strong> nella Galleria del docente!
                 </li>
               </ol>
             </aside>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* MODE 4: GALLERIA GIOCHI SISTEMA SOLARE CONSEGNATI              */}
+        {/* ============================================================== */}
+        {mode === "galleria" && !isSharedView && (
+          <div className="rounded-3xl border border-white/15 bg-white/8 p-6 backdrop-blur-md">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+              <div>
+                <h2 className="font-editorial text-2xl font-semibold text-white">
+                  🌍 Galleria Sistemi Solari Consegnati ({gallery.length})
+                </h2>
+                <p className="text-xs text-[#c8e0d2]">
+                  Tutti i giochi creati dagli studenti con l&apos;Opzione B, subito giocabili
+                  online (e visibili anche nella Galleria generale di /tour-builder!).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void fetchSolarGallery()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${galleryLoading ? "animate-spin" : ""}`}
+                />
+                Aggiorna
+              </button>
+            </div>
+
+            {gallery.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-white/20 py-14 text-center">
+                <p className="text-sm font-semibold text-amber-200">
+                  Nessun Sistema Solare consegnato ancora!
+                </p>
+                <p className="mt-1 text-xs text-[#c8e0d2]">
+                  Aggiungi un pianeta-cultivar e clicca{" "}
+                  <strong>🚀 Consegna Online</strong> per pubblicarlo qui.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {gallery.map((g) => (
+                  <div
+                    key={g.id}
+                    className="flex flex-col justify-between rounded-2xl border border-white/15 bg-black/30 p-4"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 font-bold text-amber-200">
+                          {g.classe_corso}
+                        </span>
+                        <span className="font-code text-white/75">
+                          #{g.codice_breve}
+                        </span>
+                      </div>
+                      <h3 className="font-editorial mt-2 text-base font-semibold text-white">
+                        {g.titolo}
+                      </h3>
+                      <p className="mt-1 text-xs text-emerald-300">
+                        👥 {g.team} · 🪐 {g.num_tappe} pianeti
+                      </p>
+                    </div>
+                    <div className="mt-4 flex gap-2">
+                      <Link
+                        href={`/tour/${g.codice_breve}`}
+                        target="_blank"
+                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-amber-500 px-3 py-2 text-xs font-black text-[#1a140c]"
+                      >
+                        ▶️ Gioca Online
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await navigator.clipboard.writeText(
+                            `${window.location.origin}/tour/${g.codice_breve}`
+                          );
+                          notify(`📋 Link #${g.codice_breve} copiato!`);
+                        }}
+                        className="rounded-lg border border-white/25 bg-white/10 px-3 py-2 text-xs text-white"
+                        title="Copia link"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </main>

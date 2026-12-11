@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-function generateShortCode(corso: string): string {
-  const prefix = corso.toLowerCase().includes("erasmus") ? "ER" : "AH";
+function generateShortCode(corso: string, isSolar = false): string {
+  const prefix = isSolar
+    ? "SO"
+    : corso.toLowerCase().includes("erasmus")
+    ? "ER"
+    : "AH";
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code = "";
   for (let i = 0; i < 4; i++) {
@@ -98,17 +102,23 @@ export async function POST(req: NextRequest) {
       piattaforma?: string;
       lingua?: string;
       scenes?: Array<{ image?: string }>;
+      planets?: Array<{ image?: string }>;
       tour_json?: unknown;
     };
 
     const titolo = String(body.titolo || "").trim();
     const team = String(body.team || "").trim();
     const classeCorso = String(body.classe_corso || "AgriHub").trim();
+    const isSolar =
+      body.piattaforma === "sistema-solare" ||
+      (Array.isArray(body.planets) && body.planets.length > 0);
     const scenes = Array.isArray(body.scenes) ? body.scenes : [];
+    const planets = Array.isArray(body.planets) ? body.planets : [];
+    const itemCount = isSolar ? planets.length : scenes.length;
 
     if (titolo.length < 3) {
       return NextResponse.json(
-        { error: "Inserisci un titolo valido per il tuo Tour (almeno 3 caratteri)." },
+        { error: "Inserisci un titolo valido (almeno 3 caratteri)." },
         { status: 400 }
       );
     }
@@ -118,32 +128,41 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-    if (scenes.length === 0) {
+    if (itemCount === 0) {
       return NextResponse.json(
-        { error: "Aggiungi almeno una tappa al tour prima di consegnare." },
+        { error: "Aggiungi almeno un elemento prima di consegnare." },
         { status: 400 }
       );
     }
 
-    const firstImg =
-      typeof scenes[0]?.image === "string" && scenes[0].image.length > 0
-        ? scenes[0].image
-        : "/images/salento-uliveto.jpg";
+    const firstImg = isSolar
+      ? "/images/salento-hero.jpg"
+      : typeof scenes[0]?.image === "string" && scenes[0].image.length > 0
+      ? scenes[0].image
+      : "/images/salento-uliveto.jpg";
     // Avoid storing huge base64 strings twice in cover_image; keep lightweight cover or first image
     const coverImage =
       firstImg.length > 180_000 ? "/images/salento-uliveto.jpg" : firstImg;
 
-    const codiceBreve = generateShortCode(classeCorso);
-    const tourPayload = body.tour_json ?? {
-      platform: body.piattaforma || "pilota",
-      lang: body.lingua || "it-IT",
-      corso: classeCorso,
-      title: titolo,
-      slogan: String(body.slogan || "").trim(),
-      team,
-      place: String(body.territorio || "Salento (LE)").trim(),
-      scenes,
-    };
+    const codiceBreve = generateShortCode(classeCorso, isSolar);
+    const tourPayload = body.tour_json ?? (isSolar
+      ? {
+          kind: "sistema-solare",
+          teamName: team,
+          corso: classeCorso,
+          lang: body.lingua || "it-IT",
+          planets,
+        }
+      : {
+          platform: body.piattaforma || "pilota",
+          lang: body.lingua || "it-IT",
+          corso: classeCorso,
+          title: titolo,
+          slogan: String(body.slogan || "").trim(),
+          team,
+          place: String(body.territorio || "Salento (LE)").trim(),
+          scenes,
+        });
 
     const { data, error } = await sb
       .from("tour_virtuali")
@@ -154,10 +173,10 @@ export async function POST(req: NextRequest) {
         team: team.slice(0, 100),
         classe_corso: classeCorso.slice(0, 60),
         territorio: String(body.territorio || "Salento (LE)").trim().slice(0, 100),
-        piattaforma: String(body.piattaforma || "pilota").slice(0, 30),
+        piattaforma: isSolar ? "sistema-solare" : String(body.piattaforma || "pilota").slice(0, 30),
         lingua: String(body.lingua || "it-IT").slice(0, 10),
         cover_image: coverImage,
-        num_tappe: scenes.length,
+        num_tappe: itemCount,
         tour_json: tourPayload,
         pubblicato: true,
       })
