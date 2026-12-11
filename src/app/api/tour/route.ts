@@ -2,12 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-function generateShortCode(corso: string, isSolar = false): string {
-  const prefix = isSolar
-    ? "SO"
-    : corso.toLowerCase().includes("erasmus")
-    ? "ER"
-    : "AH";
+function generateShortCode(
+  corso: string,
+  kind: "tour" | "solar" | "night" = "tour"
+): string {
+  const prefix =
+    kind === "night"
+      ? "NM"
+      : kind === "solar"
+      ? "SO"
+      : corso.toLowerCase().includes("erasmus")
+      ? "ER"
+      : "AH";
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code = "";
   for (let i = 0; i < 4; i++) {
@@ -106,18 +112,28 @@ export async function POST(req: NextRequest) {
       lingua?: string;
       scenes?: Array<{ image?: string }>;
       planets?: Array<{ image?: string }>;
+      guardians?: Array<{ image?: string }>;
       tour_json?: unknown;
     };
 
     const titolo = String(body.titolo || "").trim();
     const team = String(body.team || "").trim();
     const classeCorso = String(body.classe_corso || "AgriHub").trim();
+    const isNight =
+      body.piattaforma === "notti-masseria" ||
+      (Array.isArray(body.guardians) && body.guardians.length > 0);
     const isSolar =
-      body.piattaforma === "sistema-solare" ||
-      (Array.isArray(body.planets) && body.planets.length > 0);
+      !isNight &&
+      (body.piattaforma === "sistema-solare" ||
+        (Array.isArray(body.planets) && body.planets.length > 0));
     const scenes = Array.isArray(body.scenes) ? body.scenes : [];
     const planets = Array.isArray(body.planets) ? body.planets : [];
-    const itemCount = isSolar ? planets.length : scenes.length;
+    const guardians = Array.isArray(body.guardians) ? body.guardians : [];
+    const itemCount = isNight
+      ? guardians.length
+      : isSolar
+      ? planets.length
+      : scenes.length;
 
     if (titolo.length < 3) {
       return NextResponse.json(
@@ -138,34 +154,45 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const firstImg = isSolar
+    const firstImg = isNight
+      ? "/images/salento-hero.jpg"
+      : isSolar
       ? "/images/salento-hero.jpg"
       : typeof scenes[0]?.image === "string" && scenes[0].image.length > 0
       ? scenes[0].image
       : "/images/salento-uliveto.jpg";
-    // Avoid storing huge base64 strings twice in cover_image; keep lightweight cover or first image
     const coverImage =
       firstImg.length > 180_000 ? "/images/salento-uliveto.jpg" : firstImg;
 
-    const codiceBreve = generateShortCode(classeCorso, isSolar);
-    const tourPayload = body.tour_json ?? (isSolar
-      ? {
-          kind: "sistema-solare",
-          teamName: team,
-          corso: classeCorso,
-          lang: body.lingua || "it-IT",
-          planets,
-        }
-      : {
-          platform: body.piattaforma || "pilota",
-          lang: body.lingua || "it-IT",
-          corso: classeCorso,
-          title: titolo,
-          slogan: String(body.slogan || "").trim(),
-          team,
-          place: String(body.territorio || "Salento (LE)").trim(),
-          scenes,
-        });
+    const kindTag = isNight ? "night" : isSolar ? "solar" : "tour";
+    const codiceBreve = generateShortCode(classeCorso, kindTag);
+    const tourPayload =
+      body.tour_json ??
+      (isNight
+        ? {
+            kind: "notti-masseria",
+            teamName: team,
+            corso: classeCorso,
+            guardians,
+          }
+        : isSolar
+        ? {
+            kind: "sistema-solare",
+            teamName: team,
+            corso: classeCorso,
+            lang: body.lingua || "it-IT",
+            planets,
+          }
+        : {
+            platform: body.piattaforma || "pilota",
+            lang: body.lingua || "it-IT",
+            corso: classeCorso,
+            title: titolo,
+            slogan: String(body.slogan || "").trim(),
+            team,
+            place: String(body.territorio || "Salento (LE)").trim(),
+            scenes,
+          });
 
     const { data, error } = await sb
       .from("tour_virtuali")
@@ -176,7 +203,11 @@ export async function POST(req: NextRequest) {
         team: team.slice(0, 100),
         classe_corso: classeCorso.slice(0, 60),
         territorio: String(body.territorio || "Salento (LE)").trim().slice(0, 100),
-        piattaforma: isSolar ? "sistema-solare" : String(body.piattaforma || "pilota").slice(0, 30),
+        piattaforma: isNight
+          ? "notti-masseria"
+          : isSolar
+          ? "sistema-solare"
+          : String(body.piattaforma || "pilota").slice(0, 30),
         lingua: String(body.lingua || "it-IT").slice(0, 10),
         cover_image: coverImage,
         num_tappe: itemCount,

@@ -302,9 +302,15 @@ export default async function HomePage() {
             </Link>
             <Link
               href="/sistema-solare"
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#1b4332] bg-white px-5 py-3.5 text-sm font-semibold text-[#1b4332] transition-colors hover:bg-[#f2ede2]"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#1b4332] bg-white px-4 py-3 text-sm font-semibold text-[#1b4332] transition-colors hover:bg-[#f2ede2]"
             >
-              🪐 Opzione B: Sistema Solare Cultivar
+              🪐 Opz. B: Sistema Solare
+            </Link>
+            <Link
+              href="/notti-masseria"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0d1913] px-4 py-3 text-sm font-semibold text-emerald-300 transition-colors hover:bg-[#162920]"
+            >
+              🔦 Opz. C: 5 Notti in Masseria
             </Link>
           </div>
         </div>

@@ -1471,19 +1471,18 @@ export function TourBuilderClient() {
       </section>
 
       <div className="mx-auto max-w-7xl px-5 py-7 sm:px-8">
-        {/* SELETTORE OPZIONE A vs OPZIONE B */}
-        <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-2">
+        {/* SELETTORE OPZIONE A / B / C */}
+        <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-3">
           <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#1b4332] bg-[#e6f0ea] px-4 py-3.5">
             <div>
               <span className="inline-block rounded-full bg-[#1b4332] px-2.5 py-0.5 text-[10px] font-bold text-white uppercase">
                 Opzione A · Attiva qui
               </span>
               <h2 className="font-editorial mt-1 text-base font-semibold text-[#1a241f]">
-                🌿 Tour Virtuale del Territorio + Video Promozionale
+                🌿 Tour Virtuale + Video
               </h2>
               <p className="text-xs text-[#4a5951]">
-                Crea 4 tappe con foto e hotspot parlanti, registra il video con guida passo-passo e
-                consegna in Galleria con QR Code.
+                4 tappe con foto, hotspot parlanti, Guida Video e consegna in Galleria con QR.
               </p>
             </div>
           </div>
@@ -1494,17 +1493,34 @@ export function TourBuilderClient() {
           >
             <div>
               <span className="inline-block rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-[#1a140c] uppercase">
-                Opzione B · Giochino Didattico
+                Opzione B · Giochino
               </span>
               <h2 className="font-editorial mt-1 text-base font-semibold text-white">
-                🪐 Sistema Solare delle Cultivar Salentine
+                🪐 Sistema Solare Cultivar
               </h2>
               <p className="text-xs text-[#dce9e0]">
-                Esplora i 7 pianeti-cultivar, sfida i compagni col Quiz oppure crea il tuo nuovo
-                pianeta-cultivar personalizzato!
+                7 pianeti-cultivar, Quiz biodiversità e builder per creare nuovi pianeti!
               </p>
             </div>
             <ChevronRight className="h-5 w-5 shrink-0 text-amber-300 transition-transform group-hover:translate-x-1" />
+          </Link>
+
+          <Link
+            href="/notti-masseria"
+            className="group flex items-center justify-between gap-3 rounded-2xl border-2 border-emerald-500/40 bg-gradient-to-r from-[#090d0b] to-[#1a261f] px-4 py-3.5 text-[#faf8f4] transition-all hover:border-emerald-400 hover:shadow-md"
+          >
+            <div>
+              <span className="inline-block rounded-full bg-emerald-400 px-2.5 py-0.5 text-[10px] font-black text-[#070a08] uppercase">
+                Opzione C · Sala CAM
+              </span>
+              <h2 className="font-editorial mt-1 text-base font-semibold text-white">
+                🔦 5 Notti in Masseria
+              </h2>
+              <p className="text-xs text-[#b9cdc0]">
+                6 telecamere, Batteria Solare e Custodi Meccanici delle Cultivar Salentine!
+              </p>
+            </div>
+            <ChevronRight className="h-5 w-5 shrink-0 text-emerald-400 transition-transform group-hover:translate-x-1" />
           </Link>
         </div>
 

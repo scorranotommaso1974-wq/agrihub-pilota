@@ -62,6 +62,17 @@ export interface ShowcaseItem {
     kind?: string;
     scenes?: TourScene[];
     planets?: CultivarPlanet[];
+    guardians?: Array<{
+      id: string;
+      name: string;
+      role: string;
+      emoji: string;
+      cultivar: string;
+      recipe: string;
+      description: string;
+      image?: string;
+      custom?: boolean;
+    }>;
   };
 }
 
@@ -84,6 +95,13 @@ function isSolarItem(item: ShowcaseItem): boolean {
   return (
     item.piattaforma === "sistema-solare" ||
     item.tour_json?.kind === "sistema-solare"
+  );
+}
+
+function isNightItem(item: ShowcaseItem): boolean {
+  return (
+    item.piattaforma === "notti-masseria" ||
+    item.tour_json?.kind === "notti-masseria"
   );
 }
 
@@ -589,7 +607,9 @@ export function PresentazioneDemoDayClient({
             <div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="rounded-full bg-amber-400 px-3 py-0.5 font-black text-[#1a140c]">
-                  {isSolarItem(currentItem)
+                  {isNightItem(currentItem)
+                    ? "🔦 Opzione C · 5 Notti in Masseria"
+                    : isSolarItem(currentItem)
                     ? "🪐 Opzione B · Sistema Solare"
                     : "🌿 Opzione A · Tour Virtuale"}
                 </span>
@@ -998,6 +1018,57 @@ export function PresentazioneDemoDayClient({
                       )}
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* ===== VIEW C: 5 NOTTI IN MASSERIA (CUSTODI-BOT) ===== */}
+              {isNightItem(currentItem) && (
+                <div className="rounded-3xl border border-emerald-500/35 bg-[#0a120e] p-6">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <span className="font-code text-xs font-bold text-emerald-400 uppercase">
+                        ● REC · Sala Controllo Masseria ({(currentItem.tour_json?.guardians || []).length} Custodi-Bot)
+                      </span>
+                      <h2 className="font-editorial mt-1 text-2xl font-semibold text-white">
+                        I Custodi Meccanici delle Cultivar Salentine
+                      </h2>
+                    </div>
+                    <Link
+                      href={`/tour/${currentItem.codice_breve}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-black text-[#070a08] hover:bg-emerald-400"
+                    >
+                      🔦 Avvia la Notte in Diretta (12 AM → 6 AM) ↗
+                    </Link>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    {(currentItem.tour_json?.guardians || []).map((g) => (
+                      <div
+                        key={g.id}
+                        className="rounded-2xl border border-white/15 bg-black/40 p-4"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/20 bg-[#122b20] text-3xl">
+                            {g.emoji}
+                          </span>
+                          <div>
+                            <h3 className="font-editorial text-base font-semibold text-white">
+                              {g.name} {g.custom ? "✨" : ""}
+                            </h3>
+                            <p className="text-xs font-bold text-amber-300">
+                              🌿 {g.cultivar}
+                            </p>
+                          </div>
+                        </div>
+                        <p className="mt-2 text-xs leading-relaxed text-[#c8ddd0]">
+                          {g.description}
+                        </p>
+                        <p className="mt-1.5 text-[11px] text-emerald-300">
+                          🍝 {g.recipe}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

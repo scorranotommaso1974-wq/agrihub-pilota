@@ -84,6 +84,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/notti-masseria" className="hover:text-[#1b4332] hover:underline">
+                  🔦 5 Notti in Masseria (Sala CAM Cultivar)
+                </Link>
+              </li>
+              <li>
                 <Link href="/presentazione" className="hover:text-[#1b4332] hover:underline">
                   📽️ Modalità Presentazione (Demo Day Live)
                 </Link>

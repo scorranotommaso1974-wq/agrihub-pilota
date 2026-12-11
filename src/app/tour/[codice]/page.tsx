@@ -10,6 +10,10 @@ import {
   type CultivarPlanet,
   type SolarLangId,
 } from "@/components/tour/SistemaSolareCultivarClient";
+import {
+  NottiMasseriaClient,
+  type MasseriaGuardian,
+} from "@/components/tour/NottiMasseriaClient";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +22,7 @@ interface ExtendedTourRecord extends PublishedTourRecord {
     kind?: string;
     scenes?: PublishedTourRecord["tour_json"]["scenes"];
     planets?: CultivarPlanet[];
+    guardians?: MasseriaGuardian[];
     teamName?: string;
     lang?: SolarLangId;
   };
@@ -75,6 +80,20 @@ export default async function PublicTourPage({
           Torna alla Galleria &amp; Virtual Tour Builder
         </Link>
       </div>
+    );
+  }
+
+  if (
+    tour.piattaforma === "notti-masseria" ||
+    tour.tour_json?.kind === "notti-masseria"
+  ) {
+    return (
+      <NottiMasseriaClient
+        initialGuardians={tour.tour_json?.guardians}
+        initialTeam={tour.team}
+        initialCorso={tour.classe_corso}
+        publishedCode={tour.codice_breve}
+      />
     );
   }
 
