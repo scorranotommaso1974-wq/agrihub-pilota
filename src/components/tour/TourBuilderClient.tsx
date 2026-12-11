@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import QRCode from "qrcode";
 import {
   Sparkles,
   Plus,
@@ -27,11 +29,17 @@ import {
   Crosshair,
   Hand,
   FilePlus2,
+  Send,
+  Globe2,
+  Lock,
+  RefreshCw,
 } from "lucide-react";
 
 type PlatformId = "pilota" | "inclusione" | "esperienze";
 type ThemeId = "cultivar" | "sensoriale" | "ricette" | "tradizioni";
 type VoiceId = "Aoede" | "Orus" | "Leda";
+type LangId = "it-IT" | "en-GB" | "es-ES";
+type StepId = 1 | 2 | 3 | 4 | 5;
 
 interface Hotspot {
   id: string;
@@ -57,6 +65,8 @@ interface TourScene {
 
 interface TourState {
   platform: PlatformId;
+  lang: LangId;
+  corso: string;
   title: string;
   slogan: string;
   team: string;
@@ -64,8 +74,67 @@ interface TourState {
   scenes: TourScene[];
 }
 
+interface GalleryTourItem {
+  id: number;
+  created_at: string;
+  codice_breve: string;
+  titolo: string;
+  slogan: string;
+  team: string;
+  classe_corso: string;
+  territorio: string;
+  piattaforma: string;
+  lingua: string;
+  cover_image: string;
+  num_tappe: number;
+}
+
+interface DeliveryReceipt {
+  codice_breve: string;
+  titolo: string;
+  team: string;
+  classe_corso: string;
+  shareUrl: string;
+  qrDataUrl: string;
+  created_at: string;
+}
+
 const TTS_ENDPOINT = "https://contascuola-app.vercel.app/api/tts";
-const STORAGE_KEY = "agrihub_pilota_tour_builder_v1";
+const STORAGE_KEY = "agrihub_pilota_tour_builder_v2";
+
+const CORSO_PRESETS = [
+  "Corso AgriHub",
+  "Erasmus+ KA122 VET",
+  "3ª Turismo",
+  "4ª AFM",
+];
+
+const LANG_OPTIONS: Record<
+  LangId,
+  { id: LangId; flag: string; label: string; style: string }
+> = {
+  "it-IT": {
+    id: "it-IT",
+    flag: "🇮🇹",
+    label: "Italiano",
+    style:
+      "Narratore caloroso, appassionato e naturale che presenta un tour culturale e gastronomico nel Salento.",
+  },
+  "en-GB": {
+    id: "en-GB",
+    flag: "🇬🇧",
+    label: "English (Erasmus+)",
+    style:
+      "Warm, enthusiastic Mediterranean heritage guide presenting a Salento cultural and agri-food virtual tour in natural British English.",
+  },
+  "es-ES": {
+    id: "es-ES",
+    flag: "🇪🇸",
+    label: "Español (Erasmus+)",
+    style:
+      "Guía cultural cálido y natural presentando un recorrido virtual por los sabores, cultivos y tradiciones de Salento en español.",
+  },
+};
 
 const PLATFORMS: Record<
   PlatformId,
@@ -305,6 +374,8 @@ function escHtml(s: string): string {
 function createDemoState(): TourState {
   return {
     platform: "pilota",
+    lang: "it-IT",
+    corso: "Corso AgriHub",
     title: "Salento Autentico — Viaggio tra Cultivar, Sensi e Tradizioni",
     slogan:
       "Vivi il territorio con tutti i sensi: scopri le radici agricole del Basso Salento su Agri-Hub!",
@@ -431,7 +502,7 @@ function createDemoState(): TourState {
             icon: "🤝",
             title: "Dal Passato ad Agri-Hub",
             text: "Le tradizioni contadine incontrano il digitale: grazie ad Agri-Hub i giovani promuovono filiera corta, inclusione e turismo lento.",
-            fact: "Progetto realizzato nel percorso formativo Agri-Hub.",
+            fact: "Progetto realizzato nel percorso formativo Agri-Hub / Erasmus+ KA122 VET.",
           },
         ],
       },
@@ -442,7 +513,7 @@ function createDemoState(): TourState {
 export function TourBuilderClient() {
   const [state, setState] = useState<TourState>(() => createDemoState());
   const [hydrated, setHydrated] = useState(false);
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useState<StepId>(1);
   const [activeSceneIdx, setActiveSceneIdx] = useState(0);
   const [selectedHsId, setSelectedHsId] = useState<string | null>(null);
   const [placeMode, setPlaceMode] = useState(true);
@@ -460,6 +531,16 @@ export function TourBuilderClient() {
   const [vrReady, setVrReady] = useState(false);
   const vrMountRef = useRef<HTMLDivElement | null>(null);
 
+  // Supabase delivery & gallery state
+  const [submitting, setSubmitting] = useState(false);
+  const [receipt, setReceipt] = useState<DeliveryReceipt | null>(null);
+  const [gallery, setGallery] = useState<GalleryTourItem[]>([]);
+  const [galleryLoading, setGalleryLoading] = useState(false);
+  const [galleryNeedsMigration, setGalleryNeedsMigration] = useState(false);
+  const [galleryFilter, setGalleryFilter] = useState<string>("TUTTI");
+  const [docenteMode, setDocenteMode] = useState(false);
+  const [docentePin, setDocentePin] = useState("");
+
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -468,35 +549,67 @@ export function TourBuilderClient() {
   const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Load saved state from localStorage on client mount
+  const notify = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  const fetchGallery = useCallback(async () => {
+    setGalleryLoading(true);
+    try {
+      const res = await fetch("/api/tour", { cache: "no-store" });
+      const data = (await res.json()) as {
+        tours?: GalleryTourItem[];
+        needsMigration?: boolean;
+      };
+      setGallery(Array.isArray(data.tours) ? data.tours : []);
+      setGalleryNeedsMigration(Boolean(data.needsMigration));
+    } catch {
+      // ignore offline
+    } finally {
+      setGalleryLoading(false);
+    }
+  }, []);
+
+  // Load saved state & gallery on client mount
   useEffect(() => {
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
+      const raw =
+        window.localStorage.getItem(STORAGE_KEY) ||
+        window.localStorage.getItem("agrihub_pilota_tour_builder_v1");
       if (raw) {
-        const parsed = JSON.parse(raw) as TourState;
+        const parsed = JSON.parse(raw) as Partial<TourState>;
         if (parsed && Array.isArray(parsed.scenes) && parsed.scenes.length > 0) {
-          setState(parsed);
+          setState({
+            ...createDemoState(),
+            ...parsed,
+            lang: (parsed.lang && parsed.lang in LANG_OPTIONS
+              ? parsed.lang
+              : "it-IT") as LangId,
+            corso: parsed.corso || "Corso AgriHub",
+            scenes: parsed.scenes,
+          });
         }
       }
     } catch {
       // fallback to demo state
     }
     setHydrated(true);
-  }, []);
+    void fetchGallery();
+  }, [fetchGallery]);
 
-  // Persist to localStorage
   useEffect(() => {
     if (!hydrated) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       notify(
-        "⚠️ Spazio locale quasi pieno: esporta il progetto (.json) o riduci le foto caricate."
+        "⚠️ Spazio locale quasi pieno: consegna il tour nella Galleria o esporta (.json)."
       );
     }
-  }, [state, hydrated]);
+  }, [state, hydrated, notify]);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       stopVoice();
@@ -504,12 +617,6 @@ export function TourBuilderClient() {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
-
-  function notify(msg: string) {
-    setToast(msg);
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToast(null), 3200);
-  }
 
   function stopVoice() {
     if (audioRef.current) {
@@ -531,6 +638,8 @@ export function TourBuilderClient() {
     setIsSpeaking(false);
   }
 
+  const activeLang = LANG_OPTIONS[state.lang] || LANG_OPTIONS["it-IT"];
+
   function fallbackWebSpeech(text: string, onEnd?: () => void) {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       setIsSpeaking(false);
@@ -539,7 +648,7 @@ export function TourBuilderClient() {
     }
     try {
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = "it-IT";
+      u.lang = activeLang.id;
       u.rate = 0.98;
       u.onend = () => {
         setIsSpeaking(false);
@@ -571,9 +680,8 @@ export function TourBuilderClient() {
         body: JSON.stringify({
           text: text.slice(0, 650),
           voice,
-          lang: "it-IT",
-          style:
-            "Narratore caloroso, appassionato e naturale che presenta un tour culturale e gastronomico nel Salento.",
+          lang: activeLang.id,
+          style: activeLang.style,
         }),
       });
       if (!res.ok) throw new Error("TTS error");
@@ -606,9 +714,7 @@ export function TourBuilderClient() {
     const hsSummary = scene.hotspots
       .map((h) => `${h.title}: ${h.text}`)
       .join(" ");
-    const full = `${scene.title}. ${th.label}. ${scene.story} ${
-      hsSummary ? "Punti di interesse: " + hsSummary : ""
-    }`;
+    const full = `${scene.title}. ${th.label}. ${scene.story} ${hsSummary}`;
     void speakText(full, onEnd);
   }
 
@@ -623,7 +729,9 @@ export function TourBuilderClient() {
   const videoScript = useMemo(() => {
     const p = PLATFORMS[state.platform] || PLATFORMS.pilota;
     const lines: string[] = [];
-    lines.push("🎬 [0:00 - 0:12 · APERTURA]");
+    lines.push(
+      `🎬 [0:00 - 0:12 · APERTURA · ${state.corso} · ${activeLang.flag}]`
+    );
     lines.push(`"${state.slogan || "Scopri il Salento autentico!"}"`);
     lines.push(`(Inquadra "${state.title}" · ${state.place} · ${state.team})`);
     lines.push("");
@@ -652,7 +760,119 @@ export function TourBuilderClient() {
       `"Questo è il territorio che raccontiamo: visita ${p.name} (${p.url}) e vivi l'esperienza autentica del Salento!"`
     );
     return lines.join("\n");
-  }, [state]);
+  }, [state, activeLang.flag]);
+
+  // Publish directly to Supabase Gallery
+  async function publishToSupabase() {
+    if (!state.title.trim() || state.title.trim().length < 3) {
+      notify("⚠️ Inserisci un titolo nel Passo 1 prima di consegnare.");
+      setStep(1);
+      return;
+    }
+    if (!state.team.trim() || state.team.trim().length < 2) {
+      notify("⚠️ Inserisci il nome del Team / Codice Studente nel Passo 1.");
+      setStep(1);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/tour", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          titolo: state.title,
+          slogan: state.slogan,
+          team: state.team,
+          classe_corso: state.corso || "Corso AgriHub",
+          territorio: state.place,
+          piattaforma: state.platform,
+          lingua: state.lang,
+          scenes: state.scenes,
+          tour_json: state,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        sharePath?: string;
+        tour?: {
+          codice_breve: string;
+          titolo: string;
+          team: string;
+          classe_corso: string;
+          created_at: string;
+        };
+      };
+      if (!res.ok || !data.ok || !data.tour) {
+        throw new Error(data.error || "Errore nella consegna.");
+      }
+
+      const shareUrl = `${window.location.origin}${data.sharePath}`;
+      const qrDataUrl = await QRCode.toDataURL(shareUrl, { width: 220, margin: 2 });
+      setReceipt({
+        codice_breve: data.tour.codice_breve,
+        titolo: data.tour.titolo,
+        team: data.tour.team,
+        classe_corso: data.tour.classe_corso,
+        created_at: data.tour.created_at,
+        shareUrl,
+        qrDataUrl,
+      });
+      notify(`🚀 Tour consegnato e pubblicato! Codice #${data.tour.codice_breve}`);
+      void fetchGallery();
+    } catch (err) {
+      notify(
+        `❌ ${err instanceof Error ? err.message : "Errore consegna su Supabase"}`
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function loadTourFromGallery(codice: string) {
+    try {
+      const res = await fetch(`/api/tour?codice=${encodeURIComponent(codice)}`);
+      const data = (await res.json()) as {
+        tour?: { tour_json?: TourState; titolo?: string };
+        error?: string;
+      };
+      if (!res.ok || !data.tour?.tour_json) {
+        throw new Error(data.error || "Tour non disponibile");
+      }
+      setState({
+        ...createDemoState(),
+        ...data.tour.tour_json,
+      });
+      setActiveSceneIdx(0);
+      setPreviewIdx(0);
+      setSelectedHsId(null);
+      setStep(4);
+      notify(`📥 Tour "${data.tour.titolo}" caricato nel Builder!`);
+    } catch (err) {
+      notify(`❌ ${err instanceof Error ? err.message : "Errore caricamento"}`);
+    }
+  }
+
+  async function deleteTourFromGallery(codice: string) {
+    if (!window.confirm(`Rimuovere definitivamente il tour #${codice} dalla galleria?`)) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/tour?codice=${encodeURIComponent(codice)}`, {
+        method: "DELETE",
+        headers: docentePin ? { "x-docente-pin": docentePin } : {},
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Non autorizzato");
+      }
+      notify(`🗑️ Tour #${codice} rimosso dalla galleria.`);
+      void fetchGallery();
+    } catch (err) {
+      notify(`❌ ${err instanceof Error ? err.message : "Errore eliminazione"}`);
+    }
+  }
 
   // Scene mutations
   function updateActiveScene(patch: Partial<TourScene>) {
@@ -740,7 +960,7 @@ export function TourBuilderClient() {
     reader.onload = (ev) => {
       const img = new window.Image();
       img.onload = () => {
-        const maxW = 1200;
+        const maxW = 1080;
         const scale = Math.min(1, maxW / img.width);
         const canvas = document.createElement("canvas");
         canvas.width = Math.round(img.width * scale);
@@ -748,7 +968,7 @@ export function TourBuilderClient() {
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
         updateActiveScene({ image: dataUrl });
         notify("📸 Foto caricata e ottimizzata!");
       };
@@ -759,7 +979,6 @@ export function TourBuilderClient() {
     reader.readAsDataURL(file);
   }
 
-  // Hotspot mutations
   function addHotspotAt(xPct: number, yPct: number) {
     if (!activeScene) return;
     const defaultIcon =
@@ -879,7 +1098,7 @@ export function TourBuilderClient() {
     s.onerror = () =>
       notify("⚠️ Impossibile caricare A-Frame VR (verifica la connessione).");
     document.head.appendChild(s);
-  }, [vrOpen]);
+  }, [vrOpen, notify]);
 
   useEffect(() => {
     if (!vrOpen || !vrReady || !vrMountRef.current || !previewScene) return;
@@ -921,11 +1140,13 @@ export function TourBuilderClient() {
     `;
   }, [vrOpen, vrReady, previewScene]);
 
-  // Export standalone HTML tour
+  // Export standalone HTML tour (offline backup)
   function exportStandaloneHTML() {
     const p = activePlatform;
     const origin =
-      typeof window !== "undefined" ? window.location.origin : "https://agrihub-pilota.vercel.app";
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://agrihub-pilota.vercel.app";
     const resolvedScenes = state.scenes.map((sc) => ({
       ...sc,
       image: sc.image.startsWith("/") ? origin + sc.image : sc.image,
@@ -941,7 +1162,7 @@ export function TourBuilderClient() {
     const scClose = "</sc" + "ript>";
 
     const html = `<!DOCTYPE html>
-<html lang="it">
+<html lang="${state.lang.slice(0, 2)}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -976,10 +1197,10 @@ export function TourBuilderClient() {
 <body>
   <header class="hero"><div class="in">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-      <span class="pill">🌿 Tour Virtuale Agri-Hub · ${escHtml(state.place)}</span>
+      <span class="pill">🌿 ${escHtml(state.corso)} · ${escHtml(state.place)}</span>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn btn-terra" onclick="speakCur()">🔊 Voce AI Tappa</button>
-        <a class="btn btn-olive" href="${p.url}" target="_blank" rel="noopener">${p.icon} Visita ${escHtml(p.name)} ↗</a>
+        <a class="btn btn-olive" href="${p.url}" target="_blank" rel="noopener">${p.icon} ${escHtml(p.name)} ↗</a>
       </div>
     </div>
     <h1>${escHtml(state.title)}</h1>
@@ -1000,10 +1221,10 @@ export function TourBuilderClient() {
     </div>
     <div class="cta">
       <div>
-        <strong>${p.icon} Scopri di più su ${escHtml(p.name)}</strong><br/>
+        <strong>${p.icon} ${escHtml(p.name)}</strong><br/>
         <span style="font-size:.84rem;color:#4a5951;">${escHtml(p.tagline)}</span>
       </div>
-      <a class="btn btn-olive" href="${p.url}" target="_blank" rel="noopener">Esplora ${escHtml(p.name)} ↗</a>
+      <a class="btn btn-olive" href="${p.url}" target="_blank" rel="noopener">Esplora ↗</a>
     </div>
   </main>
   ${scOpen}
@@ -1014,10 +1235,10 @@ export function TourBuilderClient() {
     async function speak(txt){
       stopV();
       try{
-        const r = await fetch('${TTS_ENDPOINT}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:txt.slice(0,650),voice:'${voice}',lang:'it-IT',style:'Narratore caloroso e naturale di un tour culturale salentino.'})});
+        const r = await fetch('${TTS_ENDPOINT}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:txt.slice(0,650),voice:'${voice}',lang:'${activeLang.id}',style:'${activeLang.style.replace(/'/g, "\\'")}'})});
         if(!r.ok) throw 0;
         const u = URL.createObjectURL(await r.blob()); aud = new Audio(u); aud.play();
-      }catch(e){ if('speechSynthesis'in window){const u=new SpeechSynthesisUtterance(txt);u.lang='it-IT';speechSynthesis.speak(u);} }
+      }catch(e){ if('speechSynthesis'in window){const u=new SpeechSynthesisUtterance(txt);u.lang='${activeLang.id}';speechSynthesis.speak(u);} }
     }
     function speakCur(){const sc=TOUR.scenes[idx]; speak(sc.title+'. '+sc.story);}
     function render(){
@@ -1080,7 +1301,7 @@ export function TourBuilderClient() {
         if (!parsed || !Array.isArray(parsed.scenes) || !parsed.scenes.length) {
           throw new Error("invalid");
         }
-        setState(parsed);
+        setState({ ...createDemoState(), ...parsed });
         setActiveSceneIdx(0);
         setPreviewIdx(0);
         setSelectedHsId(null);
@@ -1114,9 +1335,14 @@ export function TourBuilderClient() {
     return previewScene.story;
   }, [previewScene, safePreviewIdx, state.scenes.length, state.slogan, activePlatform.name]);
 
+  const filteredGallery = useMemo(() => {
+    if (galleryFilter === "TUTTI") return gallery;
+    return gallery.filter((g) => g.classe_corso === galleryFilter);
+  }, [gallery, galleryFilter]);
+
   return (
     <div className="min-h-screen bg-[#faf8f4]">
-      {/* HERO EDITORIALE INTEGRATO IN AGRI-HUB */}
+      {/* HERO EDITORIALE */}
       <section className="relative overflow-hidden border-b border-[#e3ddd0] bg-[#163628] text-[#faf8f4]">
         <div
           className="absolute inset-0 bg-cover bg-center opacity-25"
@@ -1128,34 +1354,49 @@ export function TourBuilderClient() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="max-w-3xl">
               <p className="text-xs font-bold tracking-[0.2em] text-[#d5e6dc] uppercase">
-                Laboratorio Creativo Territoriale · Promozione &amp; Video Storytelling
+                Agri-Hub &amp; Erasmus+ KA122 VET Salento · Promozione Territoriale
               </p>
               <h1 className="font-editorial mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                Virtual Tour Builder del Salento
+                Virtual Tour Builder &amp; Galleria Consegne
               </h1>
               <p className="mt-2.5 text-sm leading-relaxed text-[#e6efe9] sm:text-base">
-                Costruisci passo passo un ambiente interattivo con foto, hotspot parlanti,{" "}
-                <strong>Voce Neurale AI</strong> e modalità <strong>Meta Quest VR</strong> per
-                raccontare <strong>cultivar storiche</strong>, <strong>percorsi sensoriali</strong>,{" "}
-                <strong>ricette Km 0</strong> e <strong>tradizioni contadine</strong>.
+                Crea il tuo tour virtuale su <strong>cultivar storiche</strong>,{" "}
+                <strong>percorsi sensoriali</strong>, <strong>ricette Km 0</strong> e{" "}
+                <strong>tradizioni contadine</strong> (IT/EN/ES) e{" "}
+                <strong>consegnalo in 1 clic nella Galleria online</strong> con QR Code!
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <select
+                value={state.lang}
+                onChange={(e) =>
+                  setState((prev) => ({ ...prev, lang: e.target.value as LangId }))
+                }
+                aria-label="Lingua Tour e Voce AI"
+                className="rounded-lg border border-white/25 bg-black/30 px-2.5 py-2 text-xs font-semibold text-white"
+              >
+                {Object.values(LANG_OPTIONS).map((l) => (
+                  <option key={l.id} value={l.id} className="text-[#1a241f]">
+                    {l.flag} {l.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
                 value={voice}
                 onChange={(e) => setVoice(e.target.value as VoiceId)}
                 aria-label="Timbro Voce AI"
-                className="rounded-lg border border-white/25 bg-black/30 px-3 py-2 text-xs font-semibold text-white backdrop-blur-xs"
+                className="rounded-lg border border-white/25 bg-black/30 px-2.5 py-2 text-xs font-semibold text-white"
               >
                 <option value="Aoede" className="text-[#1a241f]">
-                  🎙️ Voce AI: Aoede (calda)
+                  🎙️ Aoede (calda)
                 </option>
                 <option value="Orus" className="text-[#1a241f]">
-                  🎙️ Voce AI: Orus (narratore)
+                  🎙️ Orus (narratore)
                 </option>
                 <option value="Leda" className="text-[#1a241f]">
-                  🎙️ Voce AI: Leda (giovane)
+                  🎙️ Leda (giovane)
                 </option>
               </select>
 
@@ -1166,26 +1407,29 @@ export function TourBuilderClient() {
                   className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700"
                 >
                   <VolumeX className="h-3.5 w-3.5" />
-                  Stop Audio
+                  Stop
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={openCinema}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#b85d3b] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#9a4626]"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#b85d3b] px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#9a4626]"
               >
                 <Film className="h-3.5 w-3.5" />
-                Regia Video / Presenta
+                Regia Video
               </button>
 
               <button
                 type="button"
-                onClick={exportStandaloneHTML}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/30 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20"
+                onClick={() => {
+                  setStep(5);
+                  void fetchGallery();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/60 bg-amber-600/85 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700"
               >
-                <Download className="h-3.5 w-3.5" />
-                Scarica Tour (.html)
+                <Globe2 className="h-3.5 w-3.5" />
+                Galleria ({gallery.length})
               </button>
             </div>
           </div>
@@ -1213,25 +1457,27 @@ export function TourBuilderClient() {
         <div className="mb-5 flex items-start gap-3 rounded-xl border border-[#b7d6c4] bg-[#e6f0ea] px-4 py-3 text-xs text-[#1b4332]">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            <strong>Privacy-by-Design &amp; AI-Safe:</strong> usa nomi di squadra o codici
-            pseudonimizzati (es. <em>Team Ulivo 3A</em>) e valorizza{" "}
-            <strong>paesaggi, cultivar, mani al lavoro e piatti tipici</strong> evitando volti
-            riconoscibili di minori. Tutto si salva automaticamente nel browser.
+            <strong>Consegna Zero-Account &amp; Privacy-by-Design:</strong> nessun login Google
+            richiesto! Usa nomi di squadra o codici pseudonimizzati (es. <em>Team Ulivo 3A</em> o{" "}
+            <em>KA122-Gruppo2</em>) ed evita volti riconoscibili di minori. Nessuno studente può
+            cancellare i lavori consegnati dagli altri.
           </p>
         </div>
 
-        {/* STEPPER 4 PASSI */}
+        {/* STEPPER 4 PASSI + GALLERIA CONSEGNE */}
         <nav
           aria-label="Fasi costruzione tour"
-          className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"
+          className="mb-6 grid grid-cols-2 gap-2.5 lg:grid-cols-5"
         >
           {[
-            { n: 1 as const, t: "Progetto & Agri-Hub", s: "Piattaforma + Script Video" },
-            { n: 2 as const, t: "Tappe & Foto", s: "4 Tematiche Salentine" },
-            { n: 3 as const, t: "Hotspot sulla Foto", s: "Clicca & Racconta" },
-            { n: 4 as const, t: "Anteprima, VR & Esporta", s: "Video, Meta Quest, HTML" },
+            { n: 1 as const, t: "Progetto & Corso", s: "AgriHub / Erasmus+" },
+            { n: 2 as const, t: "Tappe & Foto", s: "4 Tematiche Salento" },
+            { n: 3 as const, t: "Hotspot Foto", s: "Clicca & Racconta" },
+            { n: 4 as const, t: "Anteprima & Consegna", s: "Pubblica, VR, HTML" },
+            { n: 5 as const, t: `Galleria (${gallery.length})`, s: "Tour Consegnati" },
           ].map((item) => {
             const active = step === item.n;
+            const isGal = item.n === 5;
             return (
               <button
                 key={item.n}
@@ -1239,25 +1485,32 @@ export function TourBuilderClient() {
                 onClick={() => {
                   setStep(item.n);
                   setOpenPopupHs(null);
+                  if (item.n === 5) void fetchGallery();
                 }}
-                className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition-all ${
+                className={`flex items-center gap-2.5 rounded-2xl border-2 px-3.5 py-3 text-left transition-all ${
                   active
-                    ? "border-[#1b4332] bg-[#e6f0ea] shadow-sm"
+                    ? isGal
+                      ? "border-[#b85d3b] bg-[#f8ebe5] shadow-sm"
+                      : "border-[#1b4332] bg-[#e6f0ea] shadow-sm"
                     : "border-[#e3ddd0] bg-white hover:border-[#c9bfae]"
                 }`}
               >
                 <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                     active
-                      ? "bg-[#1b4332] text-white"
+                      ? isGal
+                        ? "bg-[#b85d3b] text-white"
+                        : "bg-[#1b4332] text-white"
                       : "border border-[#e3ddd0] bg-[#faf8f4] text-[#6f7d75]"
                   }`}
                 >
-                  {item.n}
+                  {isGal ? "🌍" : item.n}
                 </span>
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-bold text-[#1a241f]">{item.t}</div>
-                  <div className="truncate text-xs text-[#6f7d75]">{item.s}</div>
+                  <div className="truncate text-xs font-bold text-[#1a241f] sm:text-sm">
+                    {item.t}
+                  </div>
+                  <div className="truncate text-[11px] text-[#6f7d75]">{item.s}</div>
                 </div>
               </button>
             );
@@ -1265,13 +1518,13 @@ export function TourBuilderClient() {
         </nav>
 
         {/* ================================================================ */}
-        {/* STEP 1: PROGETTO & PIATTAFORMA AGRIHUB                           */}
+        {/* STEP 1: PROGETTO, CORSO & PIATTAFORMA                            */}
         {/* ================================================================ */}
         {step === 1 && (
           <div className="rounded-2xl border border-[#e3ddd0] bg-white p-6 shadow-xs">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#f2ede2] pb-4">
               <h2 className="font-editorial text-xl font-semibold text-[#1a241f]">
-                1. Scegli la piattaforma Agri-Hub da promuovere nel Tour &amp; Video
+                1. Imposta il Progetto, il Corso e la Piattaforma Agri-Hub
               </h2>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -1300,6 +1553,8 @@ export function TourBuilderClient() {
                     if (!window.confirm("Creare un nuovo tour vuoto da zero?")) return;
                     setState({
                       platform: state.platform,
+                      lang: state.lang,
+                      corso: state.corso,
                       title: "Il Nostro Tour Agri-Hub",
                       slogan:
                         "Scopri i sapori, i profumi e le tradizioni del Salento!",
@@ -1376,6 +1631,39 @@ export function TourBuilderClient() {
 
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
               <div className="space-y-3.5">
+                {/* CORSO / PERCORSO PRESETS */}
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-[#1a241f]">
+                    Percorso / Corso (usato per raggruppare le consegne in Galleria)
+                  </label>
+                  <div className="mb-2 flex flex-wrap gap-1.5">
+                    {CORSO_PRESETS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setState((prev) => ({ ...prev, corso: c }))}
+                        className={`rounded-full border px-3 py-1 text-xs font-bold transition-all ${
+                          state.corso === c
+                            ? "border-[#1b4332] bg-[#1b4332] text-white"
+                            : "border-[#e3ddd0] bg-[#faf8f4] text-[#4a5951] hover:border-[#1b4332]"
+                        }`}
+                      >
+                        {c === "Erasmus+ KA122 VET" ? "🇪🇺 " : "🌱 "}
+                        {c}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    value={state.corso}
+                    onChange={(e) =>
+                      setState((prev) => ({ ...prev, corso: e.target.value }))
+                    }
+                    placeholder="Es. Corso AgriHub oppure Erasmus+ KA122 VET"
+                    className="w-full rounded-xl border border-[#d8d0c0] bg-[#faf8f4] px-3.5 py-2 text-sm text-[#1a241f] focus:border-[#1b4332] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
                 <div>
                   <label className="mb-1 block text-xs font-bold text-[#1a241f]">
                     Titolo del Tour Virtuale
@@ -1389,6 +1677,7 @@ export function TourBuilderClient() {
                     className="w-full rounded-xl border border-[#d8d0c0] bg-[#faf8f4] px-3.5 py-2.5 text-sm text-[#1a241f] focus:border-[#1b4332] focus:bg-white focus:outline-none"
                   />
                 </div>
+
                 <div>
                   <label className="mb-1 block text-xs font-bold text-[#1a241f]">
                     Slogan / Apertura del Video Promozionale
@@ -1402,10 +1691,11 @@ export function TourBuilderClient() {
                     className="w-full rounded-xl border border-[#d8d0c0] bg-[#faf8f4] px-3.5 py-2.5 text-sm text-[#1a241f] focus:border-[#1b4332] focus:bg-white focus:outline-none"
                   />
                 </div>
+
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-bold text-[#1a241f]">
-                      Team / Classe (GDPR-safe)
+                      Team / Codice Studente (GDPR-safe)
                     </label>
                     <input
                       type="text"
@@ -1444,13 +1734,13 @@ export function TourBuilderClient() {
                     type="button"
                     onClick={() =>
                       void speakText(
-                        `${state.title}. ${state.slogan} Un tour virtuale realizzato da ${state.team} per promuovere ${activePlatform.name}.`
+                        `${state.title}. ${state.slogan} ${state.team} — ${activePlatform.name}.`
                       )
                     }
                     className="inline-flex items-center gap-2 rounded-xl border border-[#d8d0c0] bg-white px-4 py-2.5 text-sm font-semibold text-[#1a241f] hover:bg-[#f2ede2]"
                   >
                     <Volume2 className="h-4 w-4 text-[#1b4332]" />
-                    Ascolta Intro con Voce AI
+                    Ascolta Intro ({activeLang.flag})
                   </button>
                 </div>
               </div>
@@ -1474,12 +1764,13 @@ export function TourBuilderClient() {
                     {copied ? "Copiato!" : "Copia Script"}
                   </button>
                 </div>
-                <pre className="max-h-72 overflow-y-auto rounded-xl border border-[#32423a] bg-[#16231d] p-4 font-sans text-xs leading-relaxed whitespace-pre-wrap text-[#f5efe4]">
+                <pre className="max-h-80 overflow-y-auto rounded-xl border border-[#32423a] bg-[#16231d] p-4 font-sans text-xs leading-relaxed whitespace-pre-wrap text-[#f5efe4]">
                   {videoScript}
                 </pre>
                 <p className="mt-1.5 text-xs text-[#6f7d75]">
-                  Si aggiorna automaticamente mentre aggiungi tappe e hotspot. Puoi usarlo anche come{" "}
-                  <strong>Teleprompter</strong> in modalità Regia Video!
+                  Perfetto anche per il corso <strong>Erasmus+ KA122 VET</strong>: cambia la lingua
+                  in alto a destra su <strong>🇬🇧 English</strong> o <strong>🇪🇸 Español</strong> per
+                  la narrazione vocale AI in lingua straniera!
                 </p>
               </div>
             </div>
@@ -1491,7 +1782,6 @@ export function TourBuilderClient() {
         {/* ================================================================ */}
         {step === 2 && activeScene && (
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-            {/* LEFT: SCENE LIST */}
             <div className="rounded-2xl border border-[#e3ddd0] bg-white p-5 shadow-xs lg:col-span-4">
               <div className="mb-4 flex items-center justify-between border-b border-[#f2ede2] pb-3">
                 <h2 className="font-editorial text-lg font-semibold text-[#1a241f]">
@@ -1584,13 +1874,8 @@ export function TourBuilderClient() {
                   );
                 })}
               </div>
-              <p className="mt-3 text-xs text-[#6f7d75]">
-                Consiglio: prepara almeno <strong>4 tappe</strong> per coprire Cultivar, Percorsi
-                Sensoriali, Ricette Km 0 e Tradizioni Contadine.
-              </p>
             </div>
 
-            {/* RIGHT: SCENE EDITOR */}
             <div className="rounded-2xl border border-[#e3ddd0] bg-white p-6 shadow-xs lg:col-span-8">
               <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[#f2ede2] pb-3.5">
                 <h2 className="font-editorial text-xl font-semibold text-[#1a241f]">
@@ -1622,7 +1907,6 @@ export function TourBuilderClient() {
                 </div>
               </div>
 
-              {/* THEME SELECTOR */}
               <div className="mb-4">
                 <label className="mb-1.5 block text-xs font-bold text-[#1a241f]">
                   Tematica del Territorio
@@ -1676,7 +1960,8 @@ export function TourBuilderClient() {
 
               <div className="mt-3.5">
                 <label className="mb-1 block text-xs font-bold text-[#1a241f]">
-                  Racconto Narrativo (letto anche dalla Voce AI)
+                  Racconto Narrativo (letto anche dalla Voce AI in {activeLang.flag}{" "}
+                  {activeLang.label})
                 </label>
                 <textarea
                   rows={3}
@@ -1713,7 +1998,7 @@ export function TourBuilderClient() {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-[#1a241f]">
-                    Cultivar / Ingredienti Km 0 (separati da virgola)
+                    Cultivar / Ingredienti Km 0
                   </label>
                   <input
                     type="text"
@@ -1725,7 +2010,6 @@ export function TourBuilderClient() {
                 </div>
               </div>
 
-              {/* PHOTO PICKER & UPLOAD */}
               <div className="mt-5 border-t border-[#f2ede2] pt-4">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <label className="text-xs font-bold text-[#1a241f]">
@@ -1742,10 +2026,6 @@ export function TourBuilderClient() {
                     />
                   </label>
                 </div>
-                <p className="mb-2.5 text-xs text-[#6f7d75]">
-                  Le foto caricate vengono ridimensionate automaticamente e incorporate nel Tour
-                  esportato.
-                </p>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   {SALENTO_GALLERY.map((g) => {
                     const selected = activeScene.image === g.url;
@@ -1842,7 +2122,7 @@ export function TourBuilderClient() {
                   }}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#b85d3b] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#9a4626]"
                 >
-                  Anteprima &amp; Esporta
+                  Anteprima &amp; Consegna
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -1928,7 +2208,6 @@ export function TourBuilderClient() {
                 </div>
               </div>
 
-              {/* HOTSPOT INSPECTOR */}
               <div className="rounded-2xl border border-[#e3ddd0] bg-[#faf8f4] p-4 lg:col-span-4">
                 <div className="mb-3 flex items-center justify-between">
                   <strong className="text-sm text-[#1a241f]">📌 Dettaglio Hotspot</strong>
@@ -2035,10 +2314,99 @@ export function TourBuilderClient() {
         )}
 
         {/* ================================================================ */}
-        {/* STEP 4: ANTEPRIMA, REGIA VIDEO, VR 360 & ESPORTA                 */}
+        {/* STEP 4: ANTEPRIMA, CONSEGNA SUPABASE, REGIA VIDEO & EXPORT       */}
         {/* ================================================================ */}
         {step === 4 && previewScene && (
           <div className="space-y-6">
+            {/* CONSEGNA DIRETTA SUPABASE + RECEIPT CARD */}
+            <div className="rounded-2xl border-2 border-[#1b4332] bg-gradient-to-r from-[#e6f0ea] via-[#f5f9f6] to-[#faf8f4] p-6 shadow-sm">
+              <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                <div className="max-w-2xl">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1b4332] px-3 py-0.5 text-[11px] font-bold text-white">
+                    🚀 Consegna Diretta al Docente · Zero Drive &amp; Zero Account Google
+                  </span>
+                  <h2 className="font-editorial mt-2 text-2xl font-semibold text-[#1a241f]">
+                    Consegna &amp; Pubblica il tuo Tour nella Galleria Online
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#4a5951]">
+                    Con 1 clic il tuo tour (<strong>{state.team}</strong> ·{" "}
+                    <strong>{state.corso}</strong> · {activeLang.flag}) viene consegnato al docente,
+                    pubblicato nella <strong>Galleria Agri-Hub</strong> e riceve subito un{" "}
+                    <strong>link condivisibile + QR Code</strong> navigabile anche dai partner
+                    europei Erasmus+ e dai visori Meta Quest!
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void publishToSupabase()}
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#1b4332] px-6 py-3.5 text-sm font-bold text-white shadow-md transition-all hover:bg-[#2d6a4f] disabled:opacity-60"
+                >
+                  <Send className="h-4 w-4" />
+                  {submitting ? "Pubblicazione in corso..." : "Consegna & Pubblica Online"}
+                </button>
+              </div>
+
+              {receipt && (
+                <div className="mt-5 flex flex-col items-center justify-between gap-5 rounded-2xl border border-[#b7d6c4] bg-white p-5 sm:flex-row">
+                  <div className="flex-1">
+                    <div className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-900">
+                      ✅ Consegna registrata! Codice: #{receipt.codice_breve}
+                    </div>
+                    <h3 className="font-editorial mt-2 text-lg font-semibold text-[#1a241f]">
+                      {receipt.titolo}
+                    </h3>
+                    <p className="text-xs text-[#4a5951]">
+                      {receipt.team} · {receipt.classe_corso}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Link
+                        href={`/tour/${receipt.codice_breve}`}
+                        target="_blank"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#1b4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2d6a4f]"
+                      >
+                        Apri Tour Pubblicato
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await navigator.clipboard.writeText(receipt.shareUrl);
+                          notify("📋 Link pubblico copiato!");
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#d8d0c0] bg-[#faf8f4] px-3.5 py-2 text-xs font-semibold text-[#1a241f] hover:bg-[#f2ede2]"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        Copia Link Condivisibile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStep(5)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#b85d3b] bg-[#f8ebe5] px-3.5 py-2 text-xs font-semibold text-[#9a4626]"
+                      >
+                        <Globe2 className="h-3.5 w-3.5" />
+                        Vedi in Galleria
+                      </button>
+                    </div>
+                  </div>
+                  {receipt.qrDataUrl && (
+                    <div className="shrink-0 text-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={receipt.qrDataUrl}
+                        alt="QR Code consegna"
+                        className="h-32 w-32 rounded-xl border border-[#e3ddd0] p-1.5"
+                      />
+                      <span className="mt-1 block text-[10px] font-bold text-[#6f7d75]">
+                        QR Code del Tour
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* INTERACTIVE PREVIEW */}
             <div className="rounded-2xl border border-[#e3ddd0] bg-white p-6 shadow-xs">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#f2ede2] pb-4">
                 <div>
@@ -2046,7 +2414,7 @@ export function TourBuilderClient() {
                     {state.title}
                   </h2>
                   <p className="text-xs text-[#6f7d75]">
-                    {state.team} · {state.place} · Promozione {activePlatform.name}
+                    {state.team} · {state.corso} · {activeLang.flag} · {activePlatform.name}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -2072,12 +2440,11 @@ export function TourBuilderClient() {
                     className="inline-flex items-center gap-1.5 rounded-xl border border-[#1b4332] bg-[#e6f0ea] px-4 py-2 text-xs font-semibold text-[#1b4332] hover:bg-[#d5e8dc]"
                   >
                     <Volume2 className="h-4 w-4" />
-                    Voce AI Tappa
+                    Voce AI ({activeLang.flag})
                   </button>
                 </div>
               </div>
 
-              {/* MENU INTERATTIVO DEL TERRITORIO */}
               <div className="mb-4 flex flex-wrap gap-2">
                 {state.scenes.map((sc, i) => {
                   const th = THEMES[sc.theme] || THEMES.cultivar;
@@ -2103,7 +2470,6 @@ export function TourBuilderClient() {
                 })}
               </div>
 
-              {/* INTERACTIVE VIEWER STAGE */}
               <div className="relative aspect-video w-full overflow-hidden rounded-2xl border-2 border-[#e3ddd0] bg-[#122b20] shadow-lg">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -2187,14 +2553,6 @@ export function TourBuilderClient() {
                           {previewScene.place}
                         </span>
                       )}
-                      {previewScene.senses.map((s) => (
-                        <span
-                          key={s}
-                          className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-[#5b21b6]"
-                        >
-                          {s}
-                        </span>
-                      ))}
                     </div>
                     <h3 className="font-editorial text-xl font-semibold drop-shadow sm:text-2xl">
                       {previewScene.title}
@@ -2237,35 +2595,34 @@ export function TourBuilderClient() {
               </div>
             </div>
 
-            {/* EXPORT & VIDEO RECORDING CARDS */}
+            {/* BACKUP OFFLINE EXPORTS */}
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <div className="rounded-2xl border border-[#b7d6c4] bg-[#e6f0ea]/70 p-6">
-                <h3 className="font-editorial text-lg font-semibold text-[#1b4332]">
-                  🌐 Esporta &amp; Condividi il tuo Tour
+              <div className="rounded-2xl border border-[#e3ddd0] bg-white p-6">
+                <h3 className="font-editorial text-lg font-semibold text-[#1a241f]">
+                  💾 Copia Offline &amp; Riuso Progetto
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#4a5951]">
-                  Scarica un <strong>file HTML autonomo</strong> completo di foto, hotspot, Voce AI
-                  e pulsante diretto verso <strong>{activePlatform.name}</strong>: pronto da
-                  consegnare al docente o aprire su qualsiasi PC.
+                <p className="mt-1 text-xs text-[#4a5951]">
+                  Oltre alla consegna online su Supabase, puoi scaricare una copia offline HTML o
+                  salvare la bozza JSON per riprenderla domani.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={exportStandaloneHTML}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1b4332] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#2d6a4f]"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#1b4332] bg-[#e6f0ea] px-4 py-2 text-xs font-semibold text-[#1b4332] hover:bg-[#d5e8dc]"
                   >
                     <Download className="h-4 w-4" />
-                    Scarica Tour Autonomo (.html)
+                    Scarica Offline (.html)
                   </button>
                   <button
                     type="button"
                     onClick={exportJSON}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#d8d0c0] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#1a241f] hover:bg-[#faf8f4]"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#d8d0c0] bg-[#faf8f4] px-3.5 py-2 text-xs font-semibold text-[#1a241f]"
                   >
                     <Save className="h-4 w-4" />
                     Salva (.json)
                   </button>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#d8d0c0] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#1a241f] hover:bg-[#faf8f4]">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#d8d0c0] bg-[#faf8f4] px-3.5 py-2 text-xs font-semibold text-[#1a241f]">
                     <FolderOpen className="h-4 w-4" />
                     Carica (.json)
                     <input
@@ -2280,24 +2637,225 @@ export function TourBuilderClient() {
 
               <div className="rounded-2xl border border-[#e3ddd0] bg-white p-6">
                 <h3 className="font-editorial text-lg font-semibold text-[#1a241f]">
-                  🎬 Come registrare il Video Promozionale oggi
+                  🎬 Regia Video Promozionale (60–90s)
                 </h3>
                 <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-[#4a5951]">
                   <li>
-                    Clicca <strong>Regia Video + Teleprompter</strong> per aprire lo schermo pulito
-                    a tutto schermo.
+                    Clicca <strong>Regia Video + Teleprompter</strong> per lo schermo pulito.
                   </li>
                   <li>
-                    Avvia la registrazione schermo (Windows <kbd>Win+G</kbd>, OBS, Canva o
-                    smartphone) oppure attiva <strong>Auto-Tour con Voce AI</strong>.
+                    Avvia la registrazione schermo (<kbd>Win+G</kbd> / OBS / Canva) oppure attiva{" "}
+                    <strong>Auto-Tour con Voce AI</strong>.
                   </li>
                   <li>
-                    Naviga le 4 tappe cliccando gli hotspot e concludi inquadrando il link a{" "}
-                    <strong>{activePlatform.name}</strong>!
+                    Consegna il Tour qui sopra: il docente e i partner Erasmus+ potranno aprirlo
+                    subito via link o QR Code!
                   </li>
                 </ol>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* ================================================================ */}
+        {/* STEP 5: GALLERIA CONSEGNE PUBBLICA & MODERAZIONE DOCENTE         */}
+        {/* ================================================================ */}
+        {step === 5 && (
+          <div className="rounded-2xl border border-[#e3ddd0] bg-white p-6 shadow-xs">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#f2ede2] pb-4">
+              <div>
+                <h2 className="font-editorial text-2xl font-semibold text-[#1a241f]">
+                  🌍 Galleria dei Tour Consegnati (Agri-Hub &amp; Erasmus+ KA122 VET)
+                </h2>
+                <p className="text-xs text-[#6f7d75]">
+                  Tutti i lavori consegnati dagli studenti sono subito navigabili online, con QR
+                  Code, Voce AI e Meta Quest VR.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void fetchGallery()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#e3ddd0] bg-[#faf8f4] px-3 py-1.5 text-xs font-semibold text-[#1a241f] hover:bg-[#f2ede2]"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${galleryLoading ? "animate-spin" : ""}`} />
+                  Aggiorna
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDocenteMode((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                    docenteMode
+                      ? "bg-[#b85d3b] text-white"
+                      : "border border-[#e3ddd0] bg-[#faf8f4] text-[#4a5951]"
+                  }`}
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  {docenteMode ? "Moderazione Docente: ATTIVA" : "Moderazione Docente"}
+                </button>
+              </div>
+            </div>
+
+            {docenteMode && (
+              <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#e7bfb0] bg-[#f8ebe5] px-4 py-3 text-xs text-[#7c371d]">
+                <strong>🎓 Area Moderazione Docente:</strong>
+                <span>
+                  Se non sei già loggato in Area Operatori, inserisci il codice moderazione per
+                  poter eliminare prove/duplicati:
+                </span>
+                <input
+                  type="password"
+                  value={docentePin}
+                  onChange={(e) => setDocentePin(e.target.value)}
+                  placeholder="Codice docente (default: DEVITI-DOCENTE)"
+                  className="rounded-lg border border-[#d8b49e] bg-white px-3 py-1 text-xs text-[#1a241f]"
+                />
+              </div>
+            )}
+
+            {galleryNeedsMigration && (
+              <div className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+                <strong>⚙️ Prima attivazione Supabase richiesta (30 secondi):</strong> esegui una
+                sola volta lo script <code>supabase/011_tour_virtuali.sql</code> nel{" "}
+                <strong>SQL Editor di Supabase</strong> per attivare la consegna diretta e la
+                Galleria Pubblica!
+              </div>
+            )}
+
+            {/* FILTER PILLS */}
+            <div className="mb-5 flex flex-wrap gap-2">
+              {["TUTTI", ...CORSO_PRESETS].map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setGalleryFilter(c)}
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
+                    galleryFilter === c
+                      ? "border-[#1b4332] bg-[#1b4332] text-white"
+                      : "border-[#e3ddd0] bg-[#faf8f4] text-[#4a5951] hover:border-[#1b4332]"
+                  }`}
+                >
+                  {c === "TUTTI" ? `Tutti (${gallery.length})` : c}
+                </button>
+              ))}
+            </div>
+
+            {filteredGallery.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#d8d0c0] bg-[#faf8f4] py-14 text-center">
+                <p className="text-sm font-semibold text-[#4a5951]">
+                  Nessun tour consegnato in questa categoria ancora.
+                </p>
+                <p className="mt-1 text-xs text-[#6f7d75]">
+                  Completa il tuo tour e clicca <strong>Consegna &amp; Pubblica Online</strong>{" "}
+                  allo Step 4!
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setStep(4)}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#1b4332] px-4 py-2 text-xs font-semibold text-white"
+                >
+                  Vai alla Consegna →
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {filteredGallery.map((item) => {
+                  const lFlag =
+                    LANG_OPTIONS[(item.lingua as LangId) || "it-IT"]?.flag || "🇮🇹";
+                  const dateLabel = new Date(item.created_at).toLocaleString("it-IT", {
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  });
+                  return (
+                    <article
+                      key={item.id}
+                      className="flex flex-col overflow-hidden rounded-2xl border border-[#e3ddd0] bg-[#faf8f4] shadow-xs transition-all hover:border-[#1b4332]/50 hover:shadow-md"
+                    >
+                      <div className="relative aspect-video w-full bg-[#122b20]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.cover_image || "/images/salento-uliveto.jpg"}
+                          alt={item.titolo}
+                          onError={(e) => {
+                            const img = e.currentTarget;
+                            img.onerror = null;
+                            img.src = "/images/salento-uliveto.jpg";
+                          }}
+                          className="h-full w-full object-cover"
+                        />
+                        <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
+                          <span className="rounded-full bg-[#122b20]/85 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
+                            {item.classe_corso}
+                          </span>
+                          <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-[#1a241f]">
+                            {lFlag} · {item.num_tappe} tappe
+                          </span>
+                        </div>
+                        <span className="font-code absolute right-2.5 bottom-2 rounded bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white">
+                          #{item.codice_breve}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-1 flex-col p-4">
+                        <h3 className="font-editorial text-base font-semibold text-[#1a241f]">
+                          {item.titolo}
+                        </h3>
+                        <p className="mt-1 text-xs font-semibold text-[#1b4332]">
+                          👥 {item.team}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#6f7d75]">
+                          📍 {item.territorio} · 🕒 {dateLabel}
+                        </p>
+
+                        <div className="mt-4 flex flex-wrap gap-1.5 pt-2">
+                          <Link
+                            href={`/tour/${item.codice_breve}`}
+                            target="_blank"
+                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#1b4332] px-3 py-2 text-xs font-semibold text-white hover:bg-[#2d6a4f]"
+                          >
+                            Apri Tour
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const url = `${window.location.origin}/tour/${item.codice_breve}`;
+                              await navigator.clipboard.writeText(url);
+                              notify(`📋 Link #${item.codice_breve} copiato!`);
+                            }}
+                            title="Copia link condivisibile"
+                            className="rounded-lg border border-[#d8d0c0] bg-white px-2.5 py-2 text-xs font-semibold text-[#1a241f] hover:bg-[#f2ede2]"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void loadTourFromGallery(item.codice_breve)}
+                            title="Carica nel Builder per modifica/remix"
+                            className="rounded-lg border border-[#d8d0c0] bg-white px-2.5 py-2 text-xs font-semibold text-[#1a241f] hover:bg-[#f2ede2]"
+                          >
+                            📥
+                          </button>
+                          {docenteMode && (
+                            <button
+                              type="button"
+                              onClick={() => void deleteTourFromGallery(item.codice_breve)}
+                              title="Elimina consegna (solo docente)"
+                              className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>
