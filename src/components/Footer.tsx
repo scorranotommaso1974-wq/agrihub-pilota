@@ -74,6 +74,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/tour-builder" className="hover:text-[#1b4332] hover:underline">
+                  Virtual Tour Builder (Cultivar, Sensi &amp; Km 0)
+                </Link>
+              </li>
+              <li>
                 <Link href="/operatori" className="hover:text-[#1b4332] hover:underline">
                   Area Operatori &amp; Diario di Campo
                 </Link>

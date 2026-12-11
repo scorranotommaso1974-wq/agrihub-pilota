@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { href: "/tracciabilita", label: "Lotti QR" },
   { href: "/ambiente", label: "Ambiente" },
   { href: "/saperi", label: "Saperi" },
+  { href: "/tour-builder", label: "Tour VR" },
 ];
 
 export function Navbar() {

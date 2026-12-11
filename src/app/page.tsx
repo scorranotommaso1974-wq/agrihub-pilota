@@ -106,6 +106,12 @@ export default async function HomePage() {
               >
                 Pass Mercati Comunali
               </Link>
+              <Link
+                href="/tour-builder"
+                className="inline-flex items-center gap-2 rounded-lg border border-amber-300/60 bg-amber-600/90 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur-xs transition-colors hover:bg-amber-700"
+              >
+                🌿 Crea il tuo Tour VR Salento
+              </Link>
             </div>
           </div>
         </div>
@@ -267,6 +273,30 @@ export default async function HomePage() {
             className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#b85d3b] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#9a4626]"
           >
             Apri Saperi &amp; Tutor
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+
+        {/* BANNER VIRTUAL TOUR BUILDER DEL TERRITORIO */}
+        <div className="mt-5 flex flex-col justify-between gap-6 rounded-2xl border border-[#b7d6c4] bg-[#e6f0ea] p-7 md:flex-row md:items-center md:p-9">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold tracking-[0.18em] text-[#1b4332] uppercase">
+              Promozione Territoriale · Laboratorio Interattivo &amp; Video Regia
+            </p>
+            <h3 className="font-editorial mt-2 text-2xl font-semibold text-[#1a241f]">
+              Virtual Tour Builder: Cultivar Storiche, Sensi, Ricette Km 0 &amp; Tradizioni
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-[#4a5951]">
+              Crea passo passo il tuo tour virtuale caricando foto, posizionando hotspot parlanti
+              con Voce AI, usando il Teleprompter per il video promozionale ed esportando il tour
+              anche per Meta Quest VR.
+            </p>
+          </div>
+          <Link
+            href="/tour-builder"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#1b4332] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#2d6a4f]"
+          >
+            Apri Tour Virtuale Builder
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
